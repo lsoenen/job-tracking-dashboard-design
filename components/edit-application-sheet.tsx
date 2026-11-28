@@ -29,6 +29,8 @@ import { Textarea } from "@/components/ui/textarea"
 import {
   applicationStatuses,
   furthestStageLabels,
+  interviewAtFromInput,
+  interviewInputValue,
   interviewStages,
   statusLabel,
   type Application,
@@ -49,6 +51,8 @@ type Draft = {
   role: string
   status: ApplicationStatus
   interviewStage: InterviewStage
+  /** datetime-local value for the next interview */
+  interviewAt: string
   /** For "Not moving forward": the furthest interview round reached */
   furthestStage: InterviewStage | "none"
   appliedDate: string
@@ -64,6 +68,7 @@ function draftFrom(application: Application): Draft {
     role: application.role,
     status: application.status,
     interviewStage: application.interviewStage ?? "recruiter",
+    interviewAt: interviewInputValue(application.interviewAt),
     furthestStage: application.interviewStage ?? "none",
     appliedDate: application.appliedDate ?? "",
     nextStep: application.nextStep === "—" ? "" : application.nextStep,
@@ -84,6 +89,9 @@ function changes(application: Application, draft: Draft): Partial<NewApplication
   if (draft.status === "Interviewing" && (draft.interviewStage !== application.interviewStage || patch.status)) {
     patch.interviewStage = draft.interviewStage
   }
+  // Only kept while interviewing; leaving the stage clears it
+  const interviewAt = draft.status === "Interviewing" ? draft.interviewAt : ""
+  if (interviewAt !== original.interviewAt) patch.interviewAt = interviewAtFromInput(interviewAt)
   if (draft.status === "Not moving forward") {
     const furthest = draft.furthestStage === "none" ? undefined : draft.furthestStage
     // An empty value clears the stored round ("Before an interview")
@@ -226,6 +234,7 @@ export function EditApplicationSheet({
                 </div>
 
                 {draft.status === "Interviewing" && (
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <Field>
                     <FieldLabel htmlFor="edit-interview-stage">Interview round</FieldLabel>
                     <Select
@@ -244,6 +253,19 @@ export function EditApplicationSheet({
                       </SelectContent>
                     </Select>
                   </Field>
+                  <Field>
+                    <FieldLabel htmlFor="edit-interview-at">Interview date</FieldLabel>
+                    <Input
+                      id="edit-interview-at"
+                      type="datetime-local"
+                      value={draft.interviewAt}
+                      onChange={(event) => update("interviewAt", event.target.value)}
+                    />
+                  </Field>
+                  <FieldDescription className="sm:col-span-2">
+                    The interview shows up in Next steps on your home page.
+                  </FieldDescription>
+                  </div>
                 )}
 
                 {draft.status === "Not moving forward" && (

@@ -87,11 +87,20 @@ function dueLabel(dueDate: string | undefined, today: Date) {
 
   const date = toDate(dueDate)
   const days = differenceInCalendarDays(date, today)
+  // Timestamps (interviews) also show the time
+  const time = dueDate.length > 10 ? ` · ${format(date, "h:mm a")}` : ""
 
   if (days < 0) return { label: `Overdue · ${format(date, "MMM d")}`, isOverdue: true }
-  if (days === 0) return { label: "Today", isOverdue: false }
-  if (days === 1) return { label: "Tomorrow", isOverdue: false }
-  return { label: format(date, "EEE, MMM d"), isOverdue: false }
+  if (days === 0) return { label: `Today${time}`, isOverdue: false }
+  if (days === 1) return { label: `Tomorrow${time}`, isOverdue: false }
+  return { label: `${format(date, "EEE, MMM d")}${time}`, isOverdue: false }
+}
+
+const interviewRoundLabels: Record<NonNullable<Application["interviewStage"]>, string> = {
+  recruiter: "Recruiter screen",
+  "hiring-manager": "Hiring manager interview",
+  "team-technical-case": "Team, technical, or case interview",
+  "final-executive": "Final round interview",
 }
 
 /**
@@ -137,8 +146,19 @@ export function getUpcomingSteps(
     ]
   })
 
-  const steps = [...applicationSteps, ...outreachSteps].sort((left, right) => {
-    if (left.dueDate && right.dueDate) return left.dueDate.localeCompare(right.dueDate)
+  // Scheduled interviews, until the day has passed
+  const interviewSteps = applications.flatMap((application) => {
+    if (application.status !== "Interviewing" || !application.interviewAt) return []
+    if (differenceInCalendarDays(toDate(application.interviewAt), today) < 0) return []
+    const round = application.interviewStage ? interviewRoundLabels[application.interviewStage] : "Interview"
+    return [
+      step(`interview-${application.id}`, application, round, `/applications/${application.id}?tab=interview`, application.interviewAt),
+    ]
+  })
+
+  // Soonest first by actual time; a date-only step sorts before a timed one on the same day
+  const steps = [...interviewSteps, ...applicationSteps, ...outreachSteps].sort((left, right) => {
+    if (left.dueDate && right.dueDate) return toDate(left.dueDate).getTime() - toDate(right.dueDate).getTime()
     if (left.dueDate) return -1
     if (right.dueDate) return 1
     return 0

@@ -203,6 +203,11 @@ export async function loadUserData(supabase: SupabaseClient): Promise<UserData |
     // Kept apart from the profile query so the app still works before the profile photo migration has run
     supabase.from("profiles").select("avatar_path").eq("id", claims.sub).maybeSingle(),
   ])
+  // Kept apart for the same reason: the app still works before the interview date migration has run
+  const interviewResult = await supabase.from("applications").select("id, interview_at").not("interview_at", "is", null)
+  const interviewDates = new Map(
+    ((interviewResult.data ?? []) as { id: string; interview_at: string }[]).map((row) => [row.id, row.interview_at]),
+  )
 
   for (const result of [profileResult, applicationsResult, eventsResult, practiceResult]) {
     if (result.error) console.error("Failed to load user data:", result.error.message)
@@ -226,7 +231,10 @@ export async function loadUserData(supabase: SupabaseClient): Promise<UserData |
     email: typeof claims.email === "string" ? claims.email : "",
     profile: profileFromRow(profileResult.data as ProfileRow | null),
     avatar,
-    applications: ((applicationsResult.data ?? []) as ApplicationRow[]).map(applicationFromRow),
+    applications: ((applicationsResult.data ?? []) as ApplicationRow[]).map((row) => ({
+      ...applicationFromRow(row),
+      interviewAt: interviewDates.get(row.id),
+    })),
     statusEvents: ((eventsResult.data ?? []) as StatusEventRow[]).map(statusEventFromRow),
     interviewProgress,
   }

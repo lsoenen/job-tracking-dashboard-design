@@ -44,6 +44,22 @@ export const furthestStageLabels: Record<InterviewStage | "none", string> = {
   "final-executive": "Final or executive round",
 }
 
+/** A stored interview timestamp as a value for <input type="datetime-local"> (local time) */
+export function interviewInputValue(interviewAt?: string) {
+  if (!interviewAt) return ""
+  const date = new Date(interviewAt)
+  if (Number.isNaN(date.getTime())) return ""
+  const pad = (value: number) => String(value).padStart(2, "0")
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+/** A datetime-local input value (local time) as a stored ISO timestamp; empty clears it */
+export function interviewAtFromInput(value: string) {
+  if (!value) return ""
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? "" : date.toISOString()
+}
+
 export function isInterviewStatus(status: ApplicationStatus) {
   return status === "Interviewing"
 }
@@ -63,6 +79,8 @@ export type Application = {
   status: ApplicationStatus
   appliedDate?: string
   interviewStage?: InterviewStage
+  /** ISO timestamp of the next scheduled interview (Interviewing stage only) */
+  interviewAt?: string
   nextStep: string
   /** ISO date (yyyy-MM-dd) the next step is due */
   dueDate?: string

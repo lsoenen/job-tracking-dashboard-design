@@ -98,28 +98,49 @@ export function ApplicationsProvider({
     const linkChanged = patch.sourceUrl !== undefined && (patch.sourceUrl || undefined) !== previous.sourceUrl
     if ((companyChanged || linkChanged) && patch.logo === undefined) patch = { ...patch, logo: "" }
 
+    // The interview date is saved on its own, so the rest still saves before its migration has run
+    const { interviewAt, ...fields } = patch
+    const nextInterviewAt = interviewAt === undefined ? previous.interviewAt : interviewAt || undefined
+
     replaceApplication(applicationId, (current) => ({
       ...current,
-      ...patch,
+      ...fields,
+      interviewAt: nextInterviewAt,
       ...("dueDate" in patch ? { due: formatDueLabel(patch.dueDate) } : {}),
     }))
 
-    const { data, error } = await supabase
-      .from("applications")
-      .update(applicationToRow(patch))
-      .eq("id", applicationId)
-      .select(applicationColumns)
-      .single()
+    const row = applicationToRow(fields)
+    if (Object.keys(row).length > 0) {
+      const { data, error } = await supabase
+        .from("applications")
+        .update(row)
+        .eq("id", applicationId)
+        .select(applicationColumns)
+        .single()
 
-    if (error) {
-      replaceApplication(applicationId, previous)
-      reportError(action, error)
-      return false
+      if (error) {
+        replaceApplication(applicationId, previous)
+        reportError(action, error)
+        return false
+      }
+
+      const saved = applicationFromRow(data as ApplicationRow)
+      replaceApplication(applicationId, (current) => ({ ...saved, interviewAt: current.interviewAt }))
+      if (saved.logoPending) void fillLogos([applicationId])
     }
 
-    const saved = applicationFromRow(data as ApplicationRow)
-    replaceApplication(applicationId, saved)
-    if (saved.logoPending) void fillLogos([applicationId])
+    if (interviewAt !== undefined) {
+      const { error } = await supabase
+        .from("applications")
+        .update({ interview_at: interviewAt || null })
+        .eq("id", applicationId)
+
+      if (error) {
+        replaceApplication(applicationId, (current) => ({ ...current, interviewAt: previous.interviewAt }))
+        reportError("save the interview date", error)
+        return false
+      }
+    }
 
     if (patch.status && patch.status !== previous.status) {
       setStatusEvents((current) => [
@@ -226,6 +247,8 @@ export function ApplicationsProvider({
 
     const patch: Partial<NewApplication> = { status }
     if (status === "Interviewing" && previous.status !== "Interviewing") patch.interviewStage = "recruiter"
+    // An interview date only means something while interviewing
+    if (status !== "Interviewing" && previous.interviewAt) patch.interviewAt = ""
     // Record the applied date automatically the first time something is marked Applied
     if (status === "Applied" && !previous.appliedDate) patch.appliedDate = new Date().toISOString().slice(0, 10)
 
@@ -235,7 +258,13 @@ export function ApplicationsProvider({
   function updateInterviewStage(applicationId: string, stage: InterviewStage) {
     const application = applicationsRef.current.find((item) => item.id === applicationId)
     if (!application || application.status !== "Interviewing") return
-    void saveChanges(applicationId, { interviewStage: stage }, "update the interview stage")
+    if (stage === application.interviewStage) return
+    // A new round means a new interview, so the old date no longer applies
+    void saveChanges(
+      applicationId,
+      { interviewStage: stage, ...(application.interviewAt ? { interviewAt: "" } : {}) },
+      "update the interview stage",
+    )
   }
 
   async function toggleInterviewQuestionPractice(applicationId: string, personaSlug: string, questionId: string) {
