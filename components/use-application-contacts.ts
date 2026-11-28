@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 
 import { contactColumns, contactFromRow, type Contact, type ContactRow } from "@/lib/networking"
+import type { PlannedOutreach } from "@/lib/dashboard-metrics"
 import { createClient } from "@/lib/supabase/client"
 
 export type ContactDraft = Omit<Contact, "id" | "applicationId">
@@ -20,6 +21,49 @@ function toRow(draft: Partial<ContactDraft>) {
   if (draft.lastContactedOn !== undefined) row.last_contacted_on = draft.lastContactedOn || null
   if (draft.notes !== undefined) row.notes = draft.notes.trim()
   return row
+}
+
+/** Contacts across all applications that haven't been contacted yet but have a reach-out date */
+export function usePlannedOutreach() {
+  const [outreach, setOutreach] = useState<PlannedOutreach[]>([])
+
+  useEffect(() => {
+    let cancelled = false
+
+    createClient()
+      .from("application_contacts")
+      .select("id, application_id, name, last_contacted_on")
+      .eq("outreach_status", "not-contacted")
+      .not("last_contacted_on", "is", null)
+      .then(
+        ({
+          data,
+          error,
+        }: {
+          data: Pick<ContactRow, "id" | "application_id" | "name" | "last_contacted_on">[] | null
+          error: { message: string } | null
+        }) => {
+          if (cancelled) return
+          if (error) {
+            console.error("Loading planned outreach failed:", error.message)
+            return
+          }
+          setOutreach(
+            (data ?? []).flatMap((row) =>
+              row.last_contacted_on
+                ? [{ contactId: row.id, applicationId: row.application_id, name: row.name, reachOutOn: row.last_contacted_on }]
+                : [],
+            ),
+          )
+        },
+      )
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  return outreach
 }
 
 /** Contacts for one application, with optimistic saves */

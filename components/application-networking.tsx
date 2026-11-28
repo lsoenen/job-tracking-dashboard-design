@@ -24,6 +24,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import { companyInitials } from "@/lib/data"
 import type { Application } from "@/lib/applications"
 import {
+  contactDateForStatus,
   linkedInPeopleSearchUrl,
   outreachLabels,
   outreachStatuses,
@@ -189,7 +190,7 @@ export function ApplicationNetworking({ application }: { application: Applicatio
   function setOutreach(contact: Contact, outreachStatus: OutreachStatus) {
     void updateContact(contact.id, {
       outreachStatus,
-      ...(outreachStatus !== "not-contacted" && !contact.lastContactedOn ? { lastContactedOn: todayIsoDate() } : {}),
+      lastContactedOn: contactDateForStatus(contact.outreachStatus, outreachStatus, contact.lastContactedOn, todayIsoDate()),
     })
   }
 
@@ -342,7 +343,9 @@ export function ApplicationNetworking({ application }: { application: Applicatio
                         ))}
                       </select>
                       {contact.lastContactedOn && (
-                        <span className="text-muted-foreground">Last contact {formatDate(contact.lastContactedOn)}</span>
+                        <span className="text-muted-foreground">
+                          {contact.outreachStatus === "not-contacted" ? "Reach out" : "Last contact"} {formatDate(contact.lastContactedOn)}
+                        </span>
                       )}
                       {contact.email && (
                         <span className="truncate text-muted-foreground" title={contact.email}>{contact.email}</span>

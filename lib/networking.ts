@@ -43,8 +43,28 @@ export type Contact = {
   linkedinUrl?: string
   email?: string
   outreachStatus: OutreachStatus
+  /**
+   * While the status is "not-contacted", the date the user plans to reach out (it becomes a
+   * next step on the home page). For every other status, the date they last made contact.
+   */
   lastContactedOn?: string
   notes: string
+}
+
+/** The label for the contact's date, which depends on whether they've been contacted yet */
+export function contactDateLabel(status: OutreachStatus) {
+  return status === "not-contacted" ? "Reach out on" : "Last contacted"
+}
+
+/**
+ * The date to keep when the outreach status changes. A planned reach-out date isn't a
+ * contact date, so moving out of "not-contacted" stamps today, and moving back clears it.
+ */
+export function contactDateForStatus(previous: OutreachStatus, next: OutreachStatus, date: string | undefined, today: string) {
+  if (previous === next) return date
+  if (next === "not-contacted") return ""
+  if (previous === "not-contacted" || !date) return today
+  return date
 }
 
 export type ContactRow = {

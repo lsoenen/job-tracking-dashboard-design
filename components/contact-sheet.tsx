@@ -11,6 +11,8 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Textarea } from "@/components/ui/textarea"
 import {
+  contactDateForStatus,
+  contactDateLabel,
   contactRelationships,
   outreachLabels,
   outreachStatuses,
@@ -160,8 +162,9 @@ export function ContactSheet({
                     value={draft.outreachStatus}
                     onValueChange={(value) => {
                       if (!value) return
-                      update("outreachStatus", value as OutreachStatus)
-                      if (value !== "not-contacted" && !draft.lastContactedOn) update("lastContactedOn", todayIsoDate())
+                      const next = value as OutreachStatus
+                      update("outreachStatus", next)
+                      update("lastContactedOn", contactDateForStatus(draft.outreachStatus, next, draft.lastContactedOn, todayIsoDate()))
                     }}
                   >
                     <SelectTrigger id="contact-status" className="w-full">
@@ -177,16 +180,21 @@ export function ContactSheet({
                   </Select>
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="contact-last">Last contacted</FieldLabel>
+                  <FieldLabel htmlFor="contact-last">{contactDateLabel(draft.outreachStatus)}</FieldLabel>
                   <Input
                     id="contact-last"
                     type="date"
                     value={draft.lastContactedOn ?? ""}
-                    max={todayIsoDate()}
+                    max={draft.outreachStatus === "not-contacted" ? undefined : todayIsoDate()}
                     onChange={(event) => update("lastContactedOn", event.target.value)}
                   />
                 </Field>
               </div>
+              {draft.outreachStatus === "not-contacted" && (
+                <FieldDescription className="-mt-2">
+                  Pick the day you plan to reach out. It shows up in Next steps on your home page.
+                </FieldDescription>
+              )}
               <Field>
                 <FieldLabel htmlFor="contact-notes">Notes</FieldLabel>
                 <Textarea

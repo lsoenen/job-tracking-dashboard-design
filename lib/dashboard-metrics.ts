@@ -64,9 +64,22 @@ export function getAppliedThisWeek(applications: readonly Application[], now = n
 }
 
 export type UpcomingStep = {
+  key: string
   application: Application
+  /** What to do, e.g. the application's next step or "Reach out to Jane Doe" */
+  title: string
+  href: string
+  dueDate?: string
   dueLabel: string
   isOverdue: boolean
+}
+
+/** A networking contact the user plans to reach out to on a given date */
+export type PlannedOutreach = {
+  contactId: string
+  applicationId: string
+  name: string
+  reachOutOn: string
 }
 
 function dueLabel(dueDate: string | undefined, today: Date) {
@@ -81,10 +94,22 @@ function dueLabel(dueDate: string | undefined, today: Date) {
   return { label: format(date, "EEE, MMM d"), isOverdue: false }
 }
 
-/** Active applications that have a next step, soonest due first (undated last). */
-export function getUpcomingSteps(applications: readonly Application[], now = new Date()) {
+/**
+ * Next steps from active applications plus planned networking outreach, soonest due first
+ * (undated last).
+ */
+export function getUpcomingSteps(
+  applications: readonly Application[],
+  outreach: readonly PlannedOutreach[] = [],
+  now = new Date(),
+) {
   const today = startOfDay(now)
-  const steps = applications
+  const step = (key: string, application: Application, title: string, href: string, dueDate?: string): UpcomingStep => {
+    const { label, isOverdue } = dueLabel(dueDate, today)
+    return { key, application, title, href, dueDate, dueLabel: label, isOverdue }
+  }
+
+  const applicationSteps = applications
     .filter(
       (application) =>
         application.status !== "Interested" &&
@@ -93,19 +118,34 @@ export function getUpcomingSteps(applications: readonly Application[], now = new
         application.nextStep !== "—" &&
         application.nextStep !== "No next step set",
     )
-    .sort((left, right) => {
-      if (left.dueDate && right.dueDate) return left.dueDate.localeCompare(right.dueDate)
-      if (left.dueDate) return -1
-      if (right.dueDate) return 1
-      return 0
-    })
-    .map((application): UpcomingStep => {
-      const { label, isOverdue } = dueLabel(application.dueDate, today)
-      return { application, dueLabel: label, isOverdue }
-    })
+    .map((application) =>
+      step(`application-${application.id}`, application, application.nextStep, `/applications/${application.id}`, application.dueDate),
+    )
+
+  const byId = new Map(applications.map((application) => [application.id, application]))
+  const outreachSteps = outreach.flatMap((item) => {
+    const application = byId.get(item.applicationId)
+    if (!application || application.status === "Not moving forward") return []
+    return [
+      step(
+        `contact-${item.contactId}`,
+        application,
+        `Reach out to ${item.name}`,
+        `/applications/${application.id}?tab=networking`,
+        item.reachOutOn,
+      ),
+    ]
+  })
+
+  const steps = [...applicationSteps, ...outreachSteps].sort((left, right) => {
+    if (left.dueDate && right.dueDate) return left.dueDate.localeCompare(right.dueDate)
+    if (left.dueDate) return -1
+    if (right.dueDate) return 1
+    return 0
+  })
 
   const dueSoonCount = steps.filter(
-    ({ application }) => application.dueDate && differenceInCalendarDays(toDate(application.dueDate), today) <= 7,
+    ({ dueDate }) => dueDate && differenceInCalendarDays(toDate(dueDate), today) <= 7,
   ).length
 
   return { steps, dueSoonCount }

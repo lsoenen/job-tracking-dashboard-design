@@ -1,6 +1,7 @@
 "use client"
 
 import { type ReactNode } from "react"
+import { useSearchParams } from "next/navigation"
 import { ArrowUpRight, BriefcaseBusiness, CalendarDays, FileText, MessageSquareText, Sparkles, SquareChartGantt, Users } from "lucide-react"
 
 import { ApplicationInterviewPrep } from "@/components/application-interview-prep"
@@ -16,6 +17,8 @@ import { applicationStatusClassName, safeExternalUrl } from "@/lib/application-h
 import type { Application } from "@/lib/applications"
 import { StatusLabel } from "@/components/status-label"
 
+const linkableTabs = new Set(["overview", "resources", "networking", "interview"])
+
 export function ApplicationWorkspaceTabs({
   application,
   header,
@@ -25,10 +28,13 @@ export function ApplicationWorkspaceTabs({
 }) {
   const { materials, status: materialsStatus, rememberMaterial } = useApplicationMaterials(application.id)
   const jobPostingUrl = safeExternalUrl(application.sourceUrl)
+  // Links like a networking next step can open a specific tab: /applications/:id?tab=networking
+  const requestedTab = useSearchParams().get("tab")
+  const defaultTab = requestedTab && linkableTabs.has(requestedTab) ? requestedTab : "overview"
 
   return (
     <>
-      <Tabs defaultValue="overview" className="flex flex-col gap-5">
+      <Tabs defaultValue={defaultTab} className="flex flex-col gap-5">
         <div className="w-full">
           <div className="mx-auto w-full max-w-[1480px] px-4 pt-6 sm:px-6 sm:pt-8 lg:px-8 lg:pt-9">
             <div className="mx-auto max-w-[1180px]">

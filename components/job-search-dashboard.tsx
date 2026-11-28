@@ -22,6 +22,7 @@ import {
 } from "@/lib/dashboard-metrics"
 import { DashboardSidebar } from "@/components/dashboard-sidebar"
 import { ActiveApplications } from "@/components/active-applications"
+import { usePlannedOutreach } from "@/components/use-application-contacts"
 import { ApplicationOutcomes } from "@/components/application-outcomes"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -79,7 +80,8 @@ function MetricCard({ metric }: { metric: DashboardMetric }) {
 
 function NextSteps() {
   const { applications } = useApplications()
-  const { steps, dueSoonCount } = getUpcomingSteps(applications)
+  const outreach = usePlannedOutreach()
+  const { steps, dueSoonCount } = getUpcomingSteps(applications, outreach)
   const visibleSteps = steps.slice(0, 3)
 
   return (
@@ -96,18 +98,18 @@ function NextSteps() {
       <CardContent>
         {visibleSteps.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            No next steps yet. Add a next step and due date to an application to see it here.
+            No next steps yet. Add a next step to an application, or a reach-out date to a contact, to see it here.
           </p>
         ) : (
           <ol aria-label="Upcoming job-search tasks" className="flex flex-col divide-y divide-border">
-            {visibleSteps.map(({ application, dueLabel, isOverdue }, index) => (
-              <li key={application.id} className={`flex gap-3 py-4 first:pt-0 last:pb-0 ${index === 0 ? "-mx-2 rounded-md bg-primary/[0.04] px-2" : ""}`}>
+            {visibleSteps.map(({ key, application, title, href, dueLabel, isOverdue }, index) => (
+              <li key={key} className={`flex gap-3 py-4 first:pt-0 last:pb-0 ${index === 0 ? "-mx-2 rounded-md bg-primary/[0.04] px-2" : ""}`}>
                 <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full border border-border bg-background text-[11px] font-medium text-muted-foreground">
                   {application.initials}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <Link href={`/applications/${application.id}`} className="text-sm font-medium leading-snug hover:underline">
-                    {application.nextStep}
+                  <Link href={href} className="text-sm font-medium leading-snug hover:underline">
+                    {title}
                   </Link>
                   <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
                     <span>{application.company}</span>
