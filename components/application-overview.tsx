@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react"
 import { format, parseISO } from "date-fns"
-import { Building2, CircleDollarSign, MapPin, Pencil, Sparkles } from "lucide-react"
+import { Building2, CalendarClock, CircleDollarSign, MapPin, Pencil, Sparkles } from "lucide-react"
 import { toast } from "sonner"
 
 import { useApplications } from "@/components/applications-provider"
@@ -16,7 +16,15 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { applicationStatusClassName } from "@/lib/application-helpers"
-import type { Application } from "@/lib/applications"
+import { interviewStageLabels } from "@/components/edit-application-sheet"
+import {
+  interviewAtFromInput,
+  interviewInputValue,
+  interviewStages,
+  type Application,
+  type InterviewStage,
+  type NewApplication,
+} from "@/lib/applications"
 import { jobBoards } from "@/lib/jobs/sources"
 import {
   detailsFromPosting,
@@ -162,6 +170,59 @@ function LocationEditor({ details, onSave, onDone }: { details: JobDetails; onSa
   )
 }
 
+function formatInterviewAt(value?: string) {
+  if (!value) return undefined
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? undefined : format(date, "EEE, MMM d · h:mm a")
+}
+
+function InterviewEditor({
+  application,
+  onSave,
+  onDone,
+}: {
+  application: Application
+  onSave: (patch: Partial<NewApplication>) => Promise<boolean>
+  onDone: () => void
+}) {
+  const [stage, setStage] = useState<InterviewStage>(application.interviewStage ?? "recruiter")
+  const [when, setWhen] = useState(interviewInputValue(application.interviewAt))
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    const patch: Partial<NewApplication> = {}
+    if (stage !== application.interviewStage) patch.interviewStage = stage
+    const interviewAt = interviewAtFromInput(when)
+    if (interviewAt !== (application.interviewAt ?? "")) patch.interviewAt = interviewAt
+    if (Object.keys(patch).length === 0 || (await onSave(patch))) onDone()
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-3">
+      <p className="text-sm font-medium">Interview</p>
+      <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+        Round
+        <select className={selectClassName} value={stage} onChange={(event) => setStage(event.target.value as InterviewStage)}>
+          {interviewStages.map((item) => <option key={item} value={item}>{interviewStageLabels[item]}</option>)}
+        </select>
+      </label>
+      <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+        Date and time
+        <Input type="datetime-local" value={when} onChange={(event) => setWhen(event.target.value)} autoFocus />
+      </label>
+      <p className="text-xs text-muted-foreground">Scheduled interviews show up in Next steps on your home page.</p>
+      <div className="flex gap-2">
+        {when && (
+          <Button type="button" size="sm" variant="ghost" onClick={() => setWhen("")}>
+            Clear date
+          </Button>
+        )}
+        <Button type="submit" size="sm" className="flex-1">Save</Button>
+      </div>
+    </form>
+  )
+}
+
 export function ApplicationOverview({ application }: { application: Application }) {
   const { details, suggested, status, saveDetails, fallbackDescription } = useApplicationDetails(application)
   const { updateApplication } = useApplications()
@@ -221,7 +282,10 @@ export function ApplicationOverview({ application }: { application: Application 
 
   return (
     <div className="flex flex-col gap-5">
-      <section aria-label="At a glance" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <section
+        aria-label="At a glance"
+        className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${application.status === "Interviewing" ? "lg:grid-cols-3 xl:grid-cols-5" : "xl:grid-cols-4"}`}
+      >
         <EditableGlance
           icon={<CircleDollarSign aria-hidden="true" className="size-3.5" />}
           label="Salary"
@@ -257,6 +321,32 @@ export function ApplicationOverview({ application }: { application: Application 
             {application.appliedDate ? `Applied ${formatDate(application.appliedDate)}` : "Not applied yet"}
           </span>
         </Glance>
+
+        {application.status === "Interviewing" && (
+          <EditableGlance
+            icon={<CalendarClock aria-hidden="true" className="size-3.5" />}
+            label="Interview"
+            editLabel={`Interview: ${formatInterviewAt(application.interviewAt) ?? "no date set"}. Edit`}
+            editor={(close) => (
+              <InterviewEditor
+                application={application}
+                onSave={async (patch) => {
+                  const saved = await updateApplication(application.id, patch)
+                  if (saved) toast.success("Interview saved")
+                  return saved
+                }}
+                onDone={close}
+              />
+            )}
+          >
+            <span className="block truncate">
+              {formatInterviewAt(application.interviewAt) ?? <span className="text-muted-foreground/60">Add date</span>}
+            </span>
+            <span className="block text-xs font-normal text-muted-foreground">
+              {interviewStageLabels[application.interviewStage ?? "recruiter"]}
+            </span>
+          </EditableGlance>
+        )}
       </section>
 
       <JobDescriptionCard
