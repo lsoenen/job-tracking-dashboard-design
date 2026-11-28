@@ -12,6 +12,8 @@ import { applicationStatusClassName, getTrackedApplications } from "@/lib/applic
 import { statusLabel } from "@/lib/applications"
 import { StatusLabel } from "@/components/status-label"
 
+const PREVIEW_LIMIT = 5
+
 export function ActiveApplications() {
   const [query, setQuery] = useState("")
   const { applications } = useApplications()
@@ -31,6 +33,7 @@ export function ActiveApplications() {
         .includes(normalizedQuery),
     )
   }, [activeApplications, query])
+  const previewApplications = filteredApplications.slice(0, PREVIEW_LIMIT)
 
   return (
     <Card className="h-full border-border shadow-none">
@@ -63,7 +66,7 @@ export function ActiveApplications() {
         </div>
         {filteredApplications.length > 0 ? (
           <ul aria-labelledby="applications-heading" className="divide-y divide-border">
-            {filteredApplications.map((application) => (
+            {previewApplications.map((application) => (
               <li key={application.company} className="grid gap-3 py-3 first:pt-3 sm:grid-cols-[minmax(130px,1fr)_minmax(100px,0.65fr)_minmax(150px,1.1fr)] sm:items-center sm:px-2">
                 <div className="flex min-w-0 items-center gap-3">
                   <Avatar className="size-8 rounded-full border-0 bg-transparent after:hidden">
@@ -99,7 +102,7 @@ export function ActiveApplications() {
           </p>
         )}
         <p className="mt-3 border-t border-border pt-3 text-xs text-muted-foreground">
-          Showing {filteredApplications.length} of {activeApplications.length} in-progress applications
+          Showing {previewApplications.length} of {filteredApplications.length} {query.trim() ? "matching" : "in-progress"} applications
         </p>
       </CardContent>
     </Card>
