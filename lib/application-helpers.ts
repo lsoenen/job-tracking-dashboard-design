@@ -17,7 +17,6 @@ export function getApplicationStatusCounts(applications: readonly Application[])
 }
 
 export function applicationStatusClassName(status: ApplicationStatus) {
-  if (status === "Applied") return "border-status-applied/60 bg-status-applied/25 text-status-applied-foreground"
   if (status === "Interviewing") return "border-status-interviewing/40 bg-status-interviewing/15 text-status-interviewing-foreground"
   if (status === "Take-home") return "border-status-take-home/40 bg-status-take-home/15 text-status-take-home-foreground"
   if (status === "Offer") return "border-status-offer/40 bg-status-offer/15 text-status-offer-foreground"

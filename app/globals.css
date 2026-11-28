@@ -22,7 +22,6 @@
   --color-warning: var(--warning);
   --color-info: var(--info);
   --color-status-applied: var(--status-applied);
-  --color-status-applied-foreground: var(--status-applied-foreground);
   --color-status-interviewing: var(--status-interviewing);
   --color-status-interviewing-foreground: var(--status-interviewing-foreground);
   --color-status-take-home: var(--status-take-home);
@@ -87,8 +86,7 @@
   --warning: oklch(0.53 0.14 75);
   --info: oklch(0.49 0.14 245);
   /* Application status colors: a vivid fill for tints and charts, and a deeper shade for readable text */
-  --status-applied: oklch(0.84 0.17 85);
-  --status-applied-foreground: oklch(0.47 0.11 65);
+  --status-applied: oklch(0.87 0 0);
   --status-interviewing: oklch(0.6 0.15 248);
   --status-interviewing-foreground: oklch(0.47 0.16 255);
   --status-take-home: oklch(0.7 0.18 48);
@@ -131,8 +129,7 @@
   --success: oklch(0.72 0.14 155);
   --warning: oklch(0.8 0.14 78);
   --info: oklch(0.75 0.1 240);
-  --status-applied: oklch(0.84 0.17 85);
-  --status-applied-foreground: oklch(0.88 0.15 90);
+  --status-applied: oklch(0.6 0 0);
   --status-interviewing: oklch(0.64 0.15 248);
   --status-interviewing-foreground: oklch(0.79 0.12 245);
   --status-take-home: oklch(0.72 0.17 50);
@@ -177,8 +174,7 @@
     --border: oklch(1 0 0 / 10%);
     --input: oklch(1 0 0 / 15%);
     --ring: oklch(0.72 0.14 285);
-    --status-applied: oklch(0.84 0.17 85);
-    --status-applied-foreground: oklch(0.88 0.15 90);
+    --status-applied: oklch(0.6 0 0);
     --status-interviewing: oklch(0.64 0.15 248);
     --status-interviewing-foreground: oklch(0.79 0.12 245);
     --status-take-home: oklch(0.72 0.17 50);
