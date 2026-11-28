@@ -7,6 +7,7 @@ import {
   CalendarDays,
   ChartNoAxesCombined,
   Clock3,
+  Info,
 } from "lucide-react"
 
 import { ApplicationActivityChart } from "@/components/application-activity-chart"
@@ -32,6 +33,7 @@ import {
   CardDescription,
   CardHeader,
 } from "@/components/ui/card"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 
 type DashboardMetric = {
   label: string
@@ -39,6 +41,8 @@ type DashboardMetric = {
   note: string
   benchmark?: string
   benchmarkTitle?: string
+  /** How the value is calculated, shown from an info icon in the card corner */
+  formula?: { title: string; lines: string[] }
   status?: string
   tone?: "success" | "neutral" | "destructive"
 }
@@ -54,10 +58,30 @@ function MetricCard({ metric }: { metric: DashboardMetric }) {
     <Card className="min-h-[126px] border-border shadow-none">
       <CardHeader className="flex flex-row items-center justify-between gap-3 pb-2">
         <p className="text-sm font-medium text-muted-foreground">{metric.label}</p>
-        {metric.status && (
-          <Badge variant="outline" className={`shrink-0 ${statusTone}`}>
-            {metric.status}
-          </Badge>
+        {(metric.status || metric.formula) && (
+          <div className="flex shrink-0 items-center gap-2">
+            {metric.status && (
+              <Badge variant="outline" className={`shrink-0 ${statusTone}`}>
+                {metric.status}
+              </Badge>
+            )}
+            {metric.formula && (
+              <Tooltip>
+                <TooltipTrigger
+                  aria-label={`How ${metric.label.toLowerCase()} is calculated`}
+                  className="-m-1 rounded-full p-1 text-muted-foreground/50 transition-colors hover:text-muted-foreground focus-visible:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Info aria-hidden="true" className="size-3.5" />
+                </TooltipTrigger>
+                <TooltipContent side="top" align="end">
+                  <p className="font-medium">{metric.formula.title}</p>
+                  <ul className="mt-1.5 flex flex-col gap-1 text-muted-foreground">
+                    {metric.formula.lines.map((line) => <li key={line}>{line}</li>)}
+                  </ul>
+                </TooltipContent>
+              </Tooltip>
+            )}
+          </div>
         )}
       </CardHeader>
       <CardContent className="pt-0">
@@ -164,6 +188,9 @@ export function JobSearchDashboard() {
     stats.tooRecent > 0 ? ` · ${stats.tooRecent} too recent to count` : ""
   const notEnoughYet = `No applications ${responseWindowDays}+ days old yet${tooRecentNote}`
   const interviewRate = stats.interviewRate
+  const eligibleExplainer = `Eligible: applications sent at least ${responseWindowDays} days ago${
+    range === "all" ? "" : `, within the ${rangeLabel.toLowerCase()}`
+  }. Newer ones are left out until they've had time to hear back.`
   const metrics: DashboardMetric[] = [
     {
       label: "Total applications",
@@ -179,6 +206,13 @@ export function JobSearchDashboard() {
           : `${stats.responded} of ${stats.eligible} heard back${tooRecentNote}`,
       benchmark: "Any reply, including rejections",
       benchmarkTitle: `Share of applications at least ${responseWindowDays} days old that got any response: an interview, take-home, offer, or rejection.`,
+      formula: {
+        title: "Responses ÷ eligible applications",
+        lines: [
+          "Responses: any reply — an interview, take-home, offer, or rejection.",
+          eligibleExplainer,
+        ],
+      },
     },
     {
       label: "Interview rate",
@@ -192,6 +226,13 @@ export function JobSearchDashboard() {
       benchmark: "Good is typically 3–5% for cold applications",
       benchmarkTitle:
         "Directional estimate only. Reported interview rates vary by role, seniority, industry, and channel; referrals usually convert much higher than cold applications.",
+      formula: {
+        title: "Reached an interview ÷ eligible applications",
+        lines: [
+          "Reached an interview: currently interviewing, on a take-home, or holding an offer — or rejected after an interview round.",
+          eligibleExplainer,
+        ],
+      },
       ...(interviewRate === null
         ? {}
         : {
