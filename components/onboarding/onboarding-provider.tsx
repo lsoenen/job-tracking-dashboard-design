@@ -1,6 +1,6 @@
 "use client"
 
-import { createContext, useContext, useEffect, useState, useTransition, type ReactNode } from "react"
+import { createContext, useContext, useEffect, useRef, useState, useTransition, type ReactNode } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { toast } from "sonner"
 
@@ -109,6 +109,7 @@ export function OnboardingProvider({
   const [ready, setReady] = useState(false)
   const [isFinishing, startFinishing] = useTransition()
   const [matches, setMatches] = useState<MatchesState>({ status: "idle" })
+  const requestedKey = useRef<string | null>(null)
 
   const currentStepIndex = onboardingSteps.findIndex((step) => pathname.startsWith(step.href))
 
@@ -159,8 +160,10 @@ export function OnboardingProvider({
 
   function loadMatches({ force = false } = {}) {
     const key = searchKey(answers)
-    // Same answers as last time: keep what we have (after an error, only "Try again" retries)
-    if (!force && matches.status !== "idle" && matches.key === key) return
+    // Same answers as last time: keep what we have (after an error, only "Try again" retries).
+    // A ref, not state, so two calls in the same render (e.g. React's dev double effects) don't both fetch.
+    if (!force && requestedKey.current === key) return
+    requestedKey.current = key
     setMatches({ status: "loading", key })
     void findJobMatches({ ...answers, salary: effectiveSalary(answers) }).then(
       (response) => {
