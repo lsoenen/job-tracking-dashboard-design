@@ -20,6 +20,8 @@ type AuthFormProps = {
   fields: AuthField[]
   next?: string
   initialError?: string
+  /** Pre-fills the email field, e.g. from the landing page's sign-up box */
+  initialEmail?: string
   footer?: React.ReactNode
   showForgotPassword?: boolean
 }
@@ -32,10 +34,11 @@ export function AuthForm({
   fields,
   next,
   initialError,
+  initialEmail,
   footer,
   showForgotPassword,
 }: AuthFormProps) {
-  const [state, formAction, isPending] = useActionState(action, { error: initialError })
+  const [state, formAction, isPending] = useActionState(action, { error: initialError, email: initialEmail })
   const sent = Boolean(state.message)
 
   return (

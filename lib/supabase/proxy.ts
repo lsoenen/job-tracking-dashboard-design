@@ -4,7 +4,7 @@ import { NextResponse, type NextRequest } from "next/server"
 import { getSupabaseEnv } from "@/lib/supabase/env"
 
 // /api/cron routes check their own CRON_SECRET instead of a user session
-const publicPaths = ["/login", "/signup", "/forgot-password", "/auth", "/api/cron"]
+const publicPaths = ["/login", "/signup", "/forgot-password", "/auth", "/api/cron", "/home"]
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request })
@@ -29,6 +29,13 @@ export async function updateSession(request: NextRequest) {
   const isSignedIn = Boolean(data?.claims)
   const { pathname } = request.nextUrl
   const isPublic = publicPaths.some((path) => pathname === path || pathname.startsWith(`${path}/`))
+
+  // Signed-out visitors to the home page see the landing page; signed-in users keep the dashboard at /
+  if (!isSignedIn && pathname === "/") {
+    const landing = NextResponse.rewrite(new URL("/home", request.url))
+    for (const cookie of response.cookies.getAll()) landing.cookies.set(cookie)
+    return landing
+  }
 
   if (!isSignedIn && !isPublic) {
     if (pathname.startsWith("/api/")) {

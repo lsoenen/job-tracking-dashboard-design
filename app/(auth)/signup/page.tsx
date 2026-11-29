@@ -6,7 +6,9 @@ import { AuthForm } from "@/components/auth-form"
 
 export const metadata: Metadata = { title: "Create account | Pursuit" }
 
-export default function SignupPage() {
+export default async function SignupPage({ searchParams }: { searchParams: Promise<{ email?: string | string[] }> }) {
+  const { email } = await searchParams
+
   return (
     <AuthForm
       title="Create your account"
@@ -14,6 +16,7 @@ export default function SignupPage() {
       submitLabel="Create account"
       action={signUp}
       fields={["fullName", "email", "password"]}
+      initialEmail={typeof email === "string" ? email.slice(0, 254) : undefined}
       footer={
         <>
           Already have an account?{" "}
