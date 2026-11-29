@@ -73,7 +73,7 @@ export function InterviewPrepPage({
       <div className="flex min-w-0 flex-1 flex-col">
         <main className="mx-auto w-full max-w-[1480px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-9">
           <Link href="/interviews" className={`${buttonVariants({ variant: "ghost", size: "sm" })} mb-5 -ml-2`}>
-            <ArrowLeft data-icon="inline-start" aria-hidden="true" />Back to interview prep
+            <ArrowLeft data-icon="inline-start" aria-hidden="true" />Back to interview tracker
           </Link>
 
           <section aria-labelledby="page-title" className="mb-6">
