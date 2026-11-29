@@ -91,15 +91,20 @@ function roleStems(title: string) {
 }
 
 /** Words that name a different craft than the one asked for (as title stems) */
-const craftStems = new Set(["creative", "visual", "brand", "content", "graphic", "motion", "marketing", "illustrat", "copywrit"])
+const craftStems = new Set([
+  // Design neighbours
+  "creative", "visual", "brand", "content", "graphic", "motion", "marketing", "illustrat", "copywrit", "writ", "writing", "research", "researcher",
+  // Engineering specialties
+  "security", "data", "machine", "ml", "qa", "test",
+])
 
-/** "Senior Product Designer" → "product designer" */
+/** "Senior Product Designer" → "Product Designer"; "senior ux designer" → "ux designer" (case kept as typed) */
 function withoutLevel(title: string) {
   const plain = title
     .replace(/\b(senior|sr\.?|junior|jr\.?|lead|staff|principal|associate|entry[- ]level|i{1,3}|iv)\b/gi, "")
     .replace(/\s+/g, " ")
     .trim()
-  return (plain || title.trim()).toLowerCase()
+  return plain || title.trim()
 }
 
 /** Simple, explainable scoring: used to pick what Claude sees, and on its own if Claude is unavailable */
@@ -118,12 +123,16 @@ function scoreByRules(candidate: Omit<Candidate, "rules">, profile: MatchProfile
 
   const stems = new Set(roleStems(candidate.title))
   const shared = wanted.filter((stem) => stems.has(stem)).length
+  // Jobs are already limited to the right family, so the role's core word is what must match:
+  // "UX Designer" fits "Product Designer" (both "design"), "Design Manager" needs a "manager" title.
+  const core = wanted[wanted.length - 1]
   // A neighbouring craft ("Product Creative Designer", "Visual Designer") isn't the same role
   const otherCraft = [...stems].some((stem) => craftStems.has(stem) && !wanted.includes(stem))
-  const titleFits = wanted.length > 0 && shared === wanted.length && !otherCraft
+  const titleFits = Boolean(core) && stems.has(core) && !otherCraft
   const changing = profile.role.direction === "change" && profile.role.targetRole.trim().length > 0
   if (titleFits) {
-    score += 20
+    // Every word of their title present ("UX Designer" → "Senior UX Designer") ranks a little higher
+    score += shared === wanted.length ? 20 : 15
     reasons.push(
       changing
         ? `Your ${profile.role.title.trim()} background carries over to ${profile.role.targetRole.trim()} work`
