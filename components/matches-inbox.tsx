@@ -143,7 +143,7 @@ export function MatchesInbox({
     void recordEvent(job.id, "saved")
     const applicationId: string = createdId
 
-    toast("Saved to Applications", {
+    toast("Added to Applications", {
       description: `${job.title} at ${job.company.name}`,
       // Black with white text (Sonner reads these variables; its action button inverts them)
       style: { "--normal-bg": "#000", "--normal-text": "#fff", "--normal-border": "#000" } as React.CSSProperties,

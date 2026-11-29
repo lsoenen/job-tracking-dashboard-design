@@ -1,4 +1,4 @@
-import { Bookmark, Check, ExternalLink, Heart, TriangleAlert, X } from "lucide-react"
+import { Check, ExternalLink, Heart, ListPlus, TriangleAlert, X } from "lucide-react"
 
 import { CompanyLogo } from "@/components/onboarding/company-logo"
 import { Badge } from "@/components/ui/badge"
@@ -21,7 +21,7 @@ export function JobMatchCard({
   saved?: boolean
   /** Heart toggle (onboarding). Leave out for a static preview */
   onToggleSave?: () => void
-  /** Inbox actions (Matches): replace the heart with "Save to tracker" and "Not interested" */
+  /** Inbox actions (Matches): replace the heart with "Add to tracker" and "Not interested" */
   onSave?: () => void
   onDismiss?: () => void
   busy?: boolean
@@ -104,9 +104,16 @@ export function JobMatchCard({
       {inbox && (
         <div className="flex flex-wrap gap-2 border-t border-border pt-3">
           {onSave && (
-            <Button type="button" size="sm" onClick={onSave} disabled={busy} aria-label={`Save ${job.title} at ${job.company.name} to your tracker`}>
-              <Bookmark data-icon="inline-start" aria-hidden="true" />
-              Save to tracker
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={onSave}
+              disabled={busy}
+              aria-label={`Add ${job.title} at ${job.company.name} to your tracker`}
+            >
+              <ListPlus data-icon="inline-start" aria-hidden="true" />
+              Add to tracker
             </Button>
           )}
           {onDismiss && (
