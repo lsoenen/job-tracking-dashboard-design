@@ -6,7 +6,7 @@ import { SectionLabel, StepFooter, StepHeader } from "@/components/onboarding/st
 import { Button } from "@/components/ui/button"
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { careerLevels, directionSuggestions, isRoleComplete, type CareerDirection } from "@/lib/onboarding"
+import { careerLevels, directionSuggestions, isRoleComplete, workplaceOptions, type CareerDirection } from "@/lib/onboarding"
 import { cn } from "@/lib/utils"
 
 const directions: { id: CareerDirection; title: string; description: string }[] = [
@@ -135,6 +135,39 @@ export function RoleStep() {
               <FieldDescription>
                 We&apos;ll match roles where your design experience counts, and size salary for the new path.
               </FieldDescription>
+            </Field>
+          )}
+        </section>
+
+        <section className="flex flex-col gap-3">
+          <SectionLabel>Where do you want to work?</SectionLabel>
+          <div role="radiogroup" aria-label="Where do you want to work?" className="grid gap-3 sm:grid-cols-3">
+            {workplaceOptions.map((option) => (
+              <SelectableCard
+                key={option.id}
+                role="radio"
+                selected={role.workplace === option.id}
+                onToggle={() => updateRole({ workplace: option.id })}
+                checkPlacement="inline"
+                className="h-11 items-center justify-center gap-2 p-0 font-medium"
+              >
+                {option.label}
+              </SelectableCard>
+            ))}
+          </div>
+          {role.workplace === "near" && (
+            <Field className="mt-1 max-w-md">
+              <FieldLabel htmlFor="role-city">City</FieldLabel>
+              <Input
+                id="role-city"
+                value={role.city}
+                onChange={(event) => updateRole({ city: event.target.value })}
+                placeholder="e.g. New York"
+                autoComplete="address-level2"
+                maxLength={80}
+                className="h-11 bg-card px-3"
+              />
+              <FieldDescription>We&apos;ll include remote roles too.</FieldDescription>
             </Field>
           )}
         </section>

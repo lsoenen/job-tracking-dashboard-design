@@ -209,6 +209,26 @@ export async function loadUserData(supabase: SupabaseClient): Promise<UserData |
     ((interviewResult.data ?? []) as { id: string; interview_at: string }[]).map((row) => [row.id, row.interview_at]),
   )
 
+  // Saved jobs linked to a posting: the jobs table only returns postings that are still open,
+  // so a linked posting that doesn't come back has closed
+  const linkedJobIds = [
+    ...new Set(((applicationsResult.data ?? []) as ApplicationRow[]).flatMap((row) => row.canvas_job_id ?? [])),
+  ]
+  const openJobIds = new Set<string>()
+  for (let index = 0; index < linkedJobIds.length; index += 100) {
+    const { data: openJobs, error: openJobsError } = await supabase
+      .from("jobs")
+      .select("id")
+      .eq("is_active", true)
+      .in("id", linkedJobIds.slice(index, index + 100))
+    if (openJobsError) {
+      // If we can't tell, don't claim anything has closed
+      for (const id of linkedJobIds) openJobIds.add(id)
+      break
+    }
+    for (const row of (openJobs ?? []) as { id: string }[]) openJobIds.add(row.id)
+  }
+
   for (const result of [profileResult, applicationsResult, eventsResult, practiceResult]) {
     if (result.error) console.error("Failed to load user data:", result.error.message)
   }
@@ -234,6 +254,7 @@ export async function loadUserData(supabase: SupabaseClient): Promise<UserData |
     applications: ((applicationsResult.data ?? []) as ApplicationRow[]).map((row) => ({
       ...applicationFromRow(row),
       interviewAt: interviewDates.get(row.id),
+      postingClosed: row.canvas_job_id ? !openJobIds.has(row.canvas_job_id) : undefined,
     })),
     statusEvents: ((eventsResult.data ?? []) as StatusEventRow[]).map(statusEventFromRow),
     interviewProgress,

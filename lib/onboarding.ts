@@ -1,6 +1,5 @@
-// Onboarding: the four questions, the answers they produce, and the mock data
-// (companies, salary market, job matches) the steps show for now.
-// Swap the mock lists for real data later; the step components only use the helpers below.
+// Onboarding: the five steps, the answers they produce, and the fixed data they show
+// (suggested companies, a mock salary market). Real job matches come from lib/jobs/matching.ts.
 
 import { companyLogoUrl } from "@/lib/jobs/sources"
 
@@ -43,7 +42,19 @@ export type RoleAnswers = {
   direction: CareerDirection
   /** Only used when changing direction */
   targetRole: string
+  /** Where they want to work; "near" uses `city` (remote roles always count too) */
+  workplace: Workplace
+  city: string
 }
+
+export const workplaceOptions = [
+  { id: "anywhere", label: "Anywhere in the US" },
+  { id: "remote", label: "Remote only" },
+  { id: "near", label: "Near a city" },
+] as const
+
+export type Workplace = (typeof workplaceOptions)[number]["id"]
+export const workplaceIds = workplaceOptions.map((option) => option.id) as [Workplace, ...Workplace[]]
 
 // ---------------------------------------------------------------------------
 // Answers: one shared object for the whole flow, saved when the user finishes
@@ -211,97 +222,104 @@ export function formatSalaryRange(min: number, max: number) {
 }
 
 // ---------------------------------------------------------------------------
-// Job matches (mock)
+// Job matches
 // ---------------------------------------------------------------------------
-export type JobSource = "LinkedIn" | "Indeed" | "Wellfound"
-
-export type OnboardingJob = {
+/**
+ * One job shown on the matches step. Real matches come from companies' public job boards
+ * (lib/jobs/matching.ts); anything a posting doesn't state (like pay) is null and not shown.
+ */
+export type JobMatch = {
+  /** The posting's id in the `jobs` table, e.g. "greenhouse:stripe:123" */
   id: string
-  companyId: string
   title: string
+  company: { name: string; domain: string; industry: IndustryId | null }
   location: string
-  salaryMin: number
-  salaryMax: number
-  source: JobSource
-  postedDaysAgo: number
+  salaryMin: number | null
+  salaryMax: number | null
+  /** Where the posting comes from, e.g. "Greenhouse" */
+  source: string
+  postedDaysAgo: number | null
+  /** The posting on the company's own careers site */
+  url: string | null
+  isTargetCompany: boolean
+  /** 0–100, higher is a better fit */
+  score: number
+  /** 2–3 short reasons tied to the user's answers */
+  matchReasons: string[]
+  concerns: string[]
 }
 
-const job = (
+export type JobMatchResult = {
+  /** The strong matches (score 70+), best first; at most 8 */
+  matches: JobMatch[]
+  /** "claude" when Claude scored them; "rules" when it was unavailable and simple rules did */
+  rankedWith: "claude" | "rules"
+  /** When the job boards were last checked */
+  updatedAt: string | null
+  /** Chosen companies whose careers site has no public job board we can read */
+  unlistedCompanies: string[]
+  /** How many companies' boards were searched */
+  companiesSearched: number
+}
+
+/** Onboarding companies whose careers site publishes a public job board, by company id */
+export const companyBoards: Record<string, string> = {
+  stripe: "greenhouse:stripe",
+  chime: "greenhouse:chime",
+  robinhood: "greenhouse:robinhood",
+  plaid: "ashby:plaid",
+  oscar: "greenhouse:oscar",
+  "included-health": "lever:includedhealth",
+  headspace: "greenhouse:hs",
+  figma: "greenhouse:figma",
+  notion: "ashby:notion",
+  linear: "ashby:linear",
+  vercel: "greenhouse:vercel",
+  watershed: "greenhouse:watershed",
+  arcadia: "lever:arcadia",
+  instacart: "greenhouse:instacart",
+  faire: "greenhouse:faire",
+  spotify: "lever:spotify",
+  nytimes: "greenhouse:thenewyorktimes",
+  duolingo: "greenhouse:duolingo",
+  coursera: "greenhouse:coursera",
+  "khan-academy": "greenhouse:khanacademy",
+  ideo: "greenhouse:ideo",
+}
+
+/** Made-up example matches for the landing page's product previews only */
+const exampleMatch = (
   id: string,
   companyId: string,
   title: string,
   location: string,
   salaryMin: number,
   salaryMax: number,
-  source: JobSource,
   postedDaysAgo: number,
-): OnboardingJob => ({ id, companyId, title, location, salaryMin, salaryMax, source, postedDaysAgo })
+): JobMatch => {
+  const item = findCompany(companyId)!
+  return {
+    id,
+    title,
+    company: { name: item.name, domain: item.domain, industry: item.industry },
+    location,
+    salaryMin,
+    salaryMax,
+    source: "Greenhouse",
+    postedDaysAgo,
+    url: null,
+    isTargetCompany: true,
+    score: 90,
+    matchReasons: [],
+    concerns: [],
+  }
+}
 
-export const onboardingJobs: OnboardingJob[] = [
-  job("stripe-payments", "stripe", "Product Designer, Payments", "Remote (US)", 130_000, 150_000, "LinkedIn", 2),
-  job("stripe-dashboard", "stripe", "Senior Product Designer, Dashboard", "San Francisco · Hybrid", 165_000, 195_000, "Wellfound", 6),
-  job("jpmorgan-ux", "jpmorgan", "Senior UX Designer", "New York · Hybrid", 125_000, 145_000, "Indeed", 1),
-  job("chime-lending", "chime", "UX Designer, Lending", "Remote (US)", 110_000, 135_000, "Indeed", 5),
-  job("robinhood-investing", "robinhood", "Product Designer, Investing", "Menlo Park · Hybrid", 140_000, 160_000, "Wellfound", 4),
-  job("plaid-link", "plaid", "Product Designer, Link", "Remote (US)", 135_000, 165_000, "LinkedIn", 9),
-  job("oscar-member", "oscar", "Product Designer, Member Experience", "Remote (US)", 115_000, 140_000, "LinkedIn", 3),
-  job("unitedhealth-ux", "unitedhealth", "UX Designer, Consumer Digital", "Remote (US)", 100_000, 128_000, "Indeed", 8),
-  job("included-care", "included-health", "Product Designer, Care Navigation", "Remote (US)", 120_000, 145_000, "Wellfound", 7),
-  job("headspace-content", "headspace", "Senior Product Designer, Content", "Remote (US)", 145_000, 170_000, "LinkedIn", 10),
-  job("figma-editor", "figma", "Product Designer, Editor", "San Francisco · Hybrid", 160_000, 200_000, "LinkedIn", 3),
-  job("notion-growth", "notion", "Product Designer, Growth", "New York · Hybrid", 150_000, 185_000, "Wellfound", 2),
-  job("linear-product", "linear", "Product Designer", "Remote (US)", 155_000, 190_000, "Wellfound", 12),
-  job("vercel-dashboard", "vercel", "Product Designer, Dashboard", "Remote (US)", 140_000, 175_000, "LinkedIn", 4),
-  job("watershed-platform", "watershed", "Product Designer, Platform", "San Francisco · Hybrid", 140_000, 170_000, "Wellfound", 6),
-  job("arcadia-consumer", "arcadia", "Product Designer, Consumer", "Remote (US)", 115_000, 140_000, "LinkedIn", 3),
-  job("rivian-digital", "rivian", "UX Designer, Digital Experience", "Palo Alto · On-site", 125_000, 150_000, "Indeed", 5),
-  job("octopus-app", "octopus", "Product Designer, Customer App", "Remote (US)", 105_000, 130_000, "LinkedIn", 11),
-  job("shopify-checkout", "shopify", "Senior Product Designer, Checkout", "Remote (US)", 150_000, 180_000, "LinkedIn", 2),
-  job("etsy-buyer", "etsy", "Product Designer, Buyer Experience", "Brooklyn · Hybrid", 125_000, 150_000, "Indeed", 4),
-  job("instacart-shopper", "instacart", "Product Designer, Shopper", "Remote (US)", 135_000, 160_000, "Wellfound", 7),
-  job("faire-retailer", "faire", "Product Designer, Retailer", "San Francisco · Hybrid", 140_000, 165_000, "Wellfound", 9),
-  job("spotify-listening", "spotify", "Product Designer, Listening Experience", "New York · Hybrid", 135_000, 165_000, "LinkedIn", 3),
-  job("netflix-ux", "netflix", "UX Designer, Member Experience", "Los Gatos · Hybrid", 170_000, 210_000, "LinkedIn", 6),
-  job("nytimes-games", "nytimes", "Product Designer, Games", "New York · Hybrid", 120_000, 145_000, "Indeed", 8),
-  job("duolingo-learning", "duolingo", "Product Designer, Learning", "Pittsburgh · Hybrid", 125_000, 155_000, "Wellfound", 5),
-  job("coursera-learner", "coursera", "Product Designer, Learner Experience", "Remote (US)", 120_000, 145_000, "LinkedIn", 6),
-  job("khan-tutor", "khan-academy", "Product Designer, AI Tutor", "Remote (US)", 110_000, 135_000, "Indeed", 4),
-  job("quizlet-study", "quizlet", "Product Designer, Study Tools", "San Francisco · Hybrid", 125_000, 150_000, "Wellfound", 10),
-  job("ideo-interaction", "ideo", "Interaction Designer", "San Francisco · Hybrid", 115_000, 140_000, "LinkedIn", 7),
-  job("mckinsey-digital", "mckinsey", "Product Designer, Digital", "New York · Hybrid", 130_000, 160_000, "Indeed", 3),
-  job("accenture-ux", "accenture", "Senior UX Designer", "Chicago · Hybrid", 120_000, 145_000, "Indeed", 5),
+export const exampleMatches: JobMatch[] = [
+  exampleMatch("example-stripe", "stripe", "Product Designer, Payments", "Remote (US)", 130_000, 150_000, 2),
+  exampleMatch("example-jpmorgan", "jpmorgan", "Senior UX Designer", "New York · Hybrid", 125_000, 145_000, 1),
+  exampleMatch("example-oscar", "oscar", "Product Designer, Member Experience", "Remote (US)", 115_000, 140_000, 3),
 ]
-
-export function findJob(id: string) {
-  return onboardingJobs.find((item) => item.id === id)
-}
-
-export type JobMatch = OnboardingJob & {
-  company: OnboardingCompany
-  isTargetCompany: boolean
-}
-
-/**
- * Jobs at the user's chosen companies or in their industries. Unless they're flexible on
- * salary, a job's range has to overlap theirs. Chosen companies come first, then newest.
- */
-export function matchJobs(answers: Pick<OnboardingAnswers, "industries" | "companies" | "salary" | "role">): JobMatch[] {
-  const chosen = new Set(answers.companies)
-  const chosenIndustries = new Set(answers.industries)
-  const salary = effectiveSalary(answers)
-
-  return onboardingJobs
-    .flatMap((item) => {
-      const itemCompany = findCompany(item.companyId)
-      if (!itemCompany) return []
-      const isTargetCompany = chosen.has(itemCompany.id)
-      if (!isTargetCompany && !chosenIndustries.has(itemCompany.industry)) return []
-      const overlaps = item.salaryMax >= salary.min && item.salaryMin <= salary.max
-      if (!salary.flexible && !overlaps) return []
-      return [{ ...item, company: itemCompany, isTargetCompany }]
-    })
-    .sort((a, b) => Number(b.isTargetCompany) - Number(a.isTargetCompany) || a.postedDaysAgo - b.postedDaysAgo)
-}
 
 export function postedLabel(daysAgo: number) {
   if (daysAgo <= 0) return "Posted today"
@@ -320,6 +338,8 @@ export const emptyRole: RoleAnswers = {
   level: null,
   direction: "grow",
   targetRole: "",
+  workplace: "anywhere",
+  city: "",
 }
 
 export const emptyAnswers: OnboardingAnswers = {
@@ -334,7 +354,8 @@ export function isRoleComplete(role: RoleAnswers) {
   return (
     role.title.trim().length > 0 &&
     role.level !== null &&
-    (role.direction === "grow" || role.targetRole.trim().length > 0)
+    (role.direction === "grow" || role.targetRole.trim().length > 0) &&
+    (role.workplace !== "near" || role.city.trim().length > 1)
   )
 }
 

@@ -63,7 +63,24 @@ export const jobBoards: JobBoard[] = [
   { source: "ashby", board: "supabase", company: "Supabase", domain: "supabase.com", industry: "Developer tools" },
   { source: "ashby", board: "vanta", company: "Vanta", domain: "vanta.com", industry: "Security & compliance" },
   { source: "ashby", board: "zapier", company: "Zapier", domain: "zapier.com", industry: "Automation" },
+
+  // Onboarding's suggested companies that publish a public job board (checked 2026-11-29)
+  { source: "ashby", board: "plaid", company: "Plaid", domain: "plaid.com", industry: "Fintech" },
+  { source: "greenhouse", board: "oscar", company: "Oscar Health", domain: "hioscar.com", industry: "Healthcare" },
+  { source: "lever", board: "includedhealth", company: "Included Health", domain: "includedhealth.com", industry: "Healthcare" },
+  { source: "greenhouse", board: "hs", company: "Headspace", domain: "headspace.com", industry: "Healthcare" },
+  { source: "greenhouse", board: "watershed", company: "Watershed", domain: "watershed.com", industry: "Climate" },
+  { source: "lever", board: "arcadia", company: "Arcadia", domain: "arcadia.com", industry: "Climate" },
+  { source: "greenhouse", board: "thenewyorktimes", company: "The New York Times", domain: "nytimes.com", industry: "Media" },
+  { source: "greenhouse", board: "coursera", company: "Coursera", domain: "coursera.org", industry: "Education" },
+  { source: "greenhouse", board: "khanacademy", company: "Khan Academy", domain: "khanacademy.org", industry: "Education" },
+  { source: "greenhouse", board: "ideo", company: "IDEO", domain: "ideo.com", industry: "Design consultancy" },
 ]
+
+/** A board's stable key, as used in job ids: "greenhouse:stripe" */
+export function boardKey(board: Pick<JobBoard, "source" | "board">) {
+  return `${board.source}:${board.board}`
+}
 
 export function companyLogoUrl(domain?: string | null) {
   return domain ? `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128` : undefined

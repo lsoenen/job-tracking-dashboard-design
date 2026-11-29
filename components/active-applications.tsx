@@ -82,6 +82,9 @@ export function ActiveApplications() {
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">{application.company}</p>
                     <p className="truncate text-xs text-muted-foreground">{application.role}</p>
+                    {application.postingClosed && application.status === "Interested" && (
+                      <p className="truncate text-[11px] text-muted-foreground">No longer accepting applications</p>
+                    )}
                   </div>
                 </div>
 

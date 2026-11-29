@@ -68,8 +68,8 @@ export function LandingPage() {
           <FeatureRow
             badge="Pro · Coming soon"
             title="Matches worth your time"
-            description="Tell us your industries, companies and salary. We'll surface roles from the big job boards that actually fit, and save them to your tracker in one tap."
-            points={["Roles from LinkedIn, Indeed and Wellfound", "Filtered to what you care about", "Save a job and it's tracked automatically"]}
+            description="Tell us your industries, companies and salary. We'll surface roles from company career pages that actually fit, and save them to your tracker in one tap."
+            points={["Roles straight from company career pages", "Filtered to what you care about", "Save a job and it's tracked automatically"]}
             visual={<MatchesPreview />}
             tint="primary"
             reverse
@@ -359,7 +359,7 @@ function Pricing() {
               </Link>
             }
             features={[
-              "Smart job matches from the big job boards",
+              "Smart job matches from company career pages",
               "A weekly coaching plan",
               "Insights on what to change",
               "Drafted outreach and follow-ups",

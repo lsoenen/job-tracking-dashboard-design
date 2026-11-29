@@ -19,7 +19,7 @@ export const roleFamilies: RoleFamily[] = [
   {
     id: "product-design",
     label: "Product & UX design",
-    strong: [/\bproduct design(er|ers)?\b/i, /\bux design(er)?\b/i],
+    strong: [/\bproduct design(er|ers)?\b/i, /\bux design(er)?\b/i, /\bdesign op(s|erations)\b/i],
     include: [
       /\b(product|ux|ui|interaction|experience|visual|content|service|mobile|web)\s*(\/\s*\w+\s*)?design(er|ers)?\b/i,
       /\bproduct designer\b/i,
@@ -47,6 +47,53 @@ export const roleFamilies: RoleFamily[] = [
       "Enterprise", "Consumer", "Fintech", "Payments", "E-commerce", "Marketplace", "AI", "Machine learning",
       "LLM", "Developer tools", "Workshops", "Storytelling", "Cross-functional", "Mentorship", "Design critique",
       "Zero to one", "0 to 1", "End-to-end", "Craft", "Portfolio", "Personas", "Qualitative", "Quantitative",
+    ],
+  },
+  {
+    // Engineers who sit with design: the most common move from product design into engineering
+    id: "design-engineering",
+    label: "Design engineering",
+    strong: [/\bdesign engineer(ing)?\b/i, /\b(ux|ui) engineer\b/i, /\bdesign technologist\b/i, /\bcreative technologist\b/i],
+    include: [],
+    exclude: [],
+    headline: /\b(design engineer|design technologist|ux engineer|ui engineer|creative technologist)\b/i,
+    vocabulary: ["React", "TypeScript", "CSS", "Design systems", "Prototyping", "Figma", "Animation", "Accessibility", "Front-end"],
+  },
+  {
+    id: "product-management",
+    label: "Product management",
+    strong: [/\b(senior |sr\.? |staff |principal |lead |group )?product manager\b/i, /\bproduct owner\b/i, /\b(head|director|vp) of product\b/i],
+    include: [/\bproduct (lead|management)\b/i],
+    exclude: [
+      /\bproduct marketing\b/i,
+      /\b(sales|account|program manager|project manager|operations|support|partner|merchandis|supply|manufactur|hardware)\b/i,
+    ],
+    headline: /\bproduct (manager|management|owner|lead)\b|\bhead of product\b/i,
+    vocabulary: [
+      "Roadmap", "Strategy", "Discovery", "User research", "Experimentation", "A/B testing", "Analytics", "SQL",
+      "Metrics", "OKRs", "Prioritization", "Stakeholders", "Go-to-market", "B2B", "SaaS", "Consumer", "Growth",
+      "Payments", "Platform", "API", "AI", "Machine learning", "0 to 1", "Cross-functional",
+    ],
+  },
+  {
+    id: "software-engineering",
+    label: "Software engineering",
+    strong: [
+      /\b(software|front[- ]?end|back[- ]?end|full[- ]?stack|mobile|ios|android|web|platform|infrastructure|product) (engineer|developer)\b/i,
+      /\bsoftware development engineer\b/i,
+      /\b(engineering manager|manager, (software )?engineering|head of engineering|director of engineering)\b/i,
+    ],
+    include: [/\bengineer\b/i],
+    exclude: [
+      /\b(sales|solutions?|support|customer|field|forward[- ]deployed|implementation|integration|deployment|technical account|recruit)/i,
+      /\b(mechanical|electrical|hardware|manufactur|civil|chemical|process|quality|test equipment|rf|asic|fpga|chip|silicon|firmware)\b/i,
+      /\b(network|it |systems administrator|help ?desk|security operations|data center|facilities)\b/i,
+    ],
+    headline: /\b(software|front[- ]?end|back[- ]?end|full[- ]?stack|mobile|ios|android|web|platform)? ?(engineer|developer)\b/i,
+    vocabulary: [
+      "TypeScript", "JavaScript", "React", "Node.js", "Python", "Go", "Java", "Kotlin", "Swift", "Ruby", "Rails",
+      "SQL", "Postgres", "AWS", "GCP", "Kubernetes", "APIs", "Distributed systems", "Microservices", "Testing",
+      "CI/CD", "Mobile", "iOS", "Android", "Machine learning", "Data pipelines", "Healthcare", "HIPAA", "Payments",
     ],
   },
 ]

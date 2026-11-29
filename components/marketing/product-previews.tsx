@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
-import { findCompany, findJob, type JobMatch } from "@/lib/onboarding"
+import { exampleMatches } from "@/lib/onboarding"
 import { cn } from "@/lib/utils"
 
 const pipeline = [
@@ -302,25 +302,12 @@ export function PlanPreview() {
   )
 }
 
-function previewMatch(id: string, isTargetCompany: boolean): JobMatch | null {
-  const job = findJob(id)
-  const company = job && findCompany(job.companyId)
-  return job && company ? { ...job, company, isTargetCompany } : null
-}
-
-const matchPreviews = [
-  { id: "stripe-payments", target: true, saved: false },
-  { id: "jpmorgan-ux", target: true, saved: true },
-  { id: "oscar-member", target: true, saved: true },
-]
-
 export function MatchesPreview() {
   return (
     <div className="grid gap-3">
-      {matchPreviews.flatMap(({ id, target, saved }) => {
-        const job = previewMatch(id, target)
-        return job ? [<JobMatchCard key={id} job={job} saved={saved} className="shadow-sm" />] : []
-      })}
+      {exampleMatches.map((job, index) => (
+        <JobMatchCard key={job.id} job={job} saved={index > 0} className="shadow-sm" />
+      ))}
     </div>
   )
 }

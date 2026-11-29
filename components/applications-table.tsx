@@ -377,6 +377,9 @@ export function ApplicationsTable() {
                               <span title={application.role} className="truncate underline-offset-4 group-hover:underline">{application.role}</span>
                               <ArrowUpRight aria-hidden="true" className="size-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
                             </Link>
+                            {application.postingClosed && application.status === "Interested" && (
+                              <p className="truncate text-[11px] text-muted-foreground">No longer accepting applications</p>
+                            )}
                           </td>
                           <td className="overflow-hidden px-1 py-2 sm:px-2">
                             <AppliedDatePicker

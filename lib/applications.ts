@@ -76,6 +76,8 @@ export type Application = {
   sourceUrl?: string
   companyUrl?: string
   canvasJobId?: string
+  /** True when the linked job posting is no longer listed on the company's job board */
+  postingClosed?: boolean
   status: ApplicationStatus
   appliedDate?: string
   interviewStage?: InterviewStage

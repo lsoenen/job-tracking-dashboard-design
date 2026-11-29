@@ -33,6 +33,12 @@ type RawPosting = {
   postedAt?: string | number | null
   html?: string | null
   text?: string | null
+  /** The yearly pay range as the board states it, e.g. "$150,000 – $180,000 USD" */
+  pay?: string | null
+}
+
+function money(amount: number) {
+  return `$${Math.round(amount).toLocaleString("en-US")}`
 }
 
 const maxDescriptionLength = 12000
@@ -114,7 +120,9 @@ async function fetchJson(url: string) {
 }
 
 async function fetchGreenhouse(board: string): Promise<RawPosting[]> {
-  const data = (await fetchJson(`https://boards-api.greenhouse.io/v1/boards/${board}/jobs?content=true`)) as {
+  const data = (await fetchJson(
+    `https://boards-api.greenhouse.io/v1/boards/${board}/jobs?content=true&pay_transparency=true`,
+  )) as {
     jobs?: {
       id: number
       title: string
@@ -124,10 +132,33 @@ async function fetchGreenhouse(board: string): Promise<RawPosting[]> {
       first_published?: string
       updated_at?: string
       content?: string
+      pay_input_ranges?: { min_cents?: number; max_cents?: number; currency_type?: string }[]
     }[]
   }
 
-  return (data.jobs ?? []).map((job) => ({
+  return (data.jobs ?? []).map((job) => {
+    const usd = (job.pay_input_ranges ?? []).filter(
+      (range) => range.currency_type === "USD" && range.min_cents && range.max_cents,
+    )
+    const pay =
+      usd.length > 0
+        ? `${money(Math.min(...usd.map((range) => range.min_cents!)) / 100)} – ${money(Math.max(...usd.map((range) => range.max_cents!)) / 100)} USD`
+        : null
+    return { ...greenhousePosting(job), pay }
+  })
+}
+
+function greenhousePosting(job: {
+  id: number
+  title: string
+  absolute_url: string
+  location?: { name?: string }
+  departments?: { name: string }[]
+  first_published?: string
+  updated_at?: string
+  content?: string
+}): RawPosting {
+  return {
     id: String(job.id),
     title: job.title,
     url: job.absolute_url,
@@ -136,7 +167,7 @@ async function fetchGreenhouse(board: string): Promise<RawPosting[]> {
     isRemote: /remote/i.test(job.location?.name ?? ""),
     postedAt: job.first_published ?? job.updated_at ?? null,
     html: job.content ?? null,
-  }))
+  }
 }
 
 async function fetchLever(board: string): Promise<RawPosting[]> {
@@ -150,9 +181,14 @@ async function fetchLever(board: string): Promise<RawPosting[]> {
     description?: string
     lists?: { text: string; content: string }[]
     additional?: string
+    salaryRange?: { min?: number; max?: number; currency?: string; interval?: string }
   }[]
 
   return (Array.isArray(data) ? data : []).map((job) => ({
+    pay:
+      job.salaryRange?.interval === "per-year-salary" && job.salaryRange.currency === "USD" && job.salaryRange.min && job.salaryRange.max
+        ? `${money(job.salaryRange.min)} – ${money(job.salaryRange.max)} USD`
+        : null,
     id: job.id,
     title: job.text,
     url: job.hostedUrl,
@@ -169,7 +205,7 @@ async function fetchLever(board: string): Promise<RawPosting[]> {
 }
 
 async function fetchAshby(board: string): Promise<RawPosting[]> {
-  const data = (await fetchJson(`https://api.ashbyhq.com/posting-api/job-board/${board}`)) as {
+  const data = (await fetchJson(`https://api.ashbyhq.com/posting-api/job-board/${board}?includeCompensation=true`)) as {
     jobs?: {
       id: string
       title: string
@@ -183,6 +219,7 @@ async function fetchAshby(board: string): Promise<RawPosting[]> {
       publishedAt?: string
       descriptionHtml?: string
       descriptionPlain?: string
+      compensation?: { scrapeableCompensationSalarySummary?: string }
     }[]
   }
 
@@ -199,6 +236,10 @@ async function fetchAshby(board: string): Promise<RawPosting[]> {
       postedAt: job.publishedAt ?? null,
       html: job.descriptionHtml ?? null,
       text: job.descriptionPlain ?? null,
+      // e.g. "$118.8K - $140.4K"; only the dollar form, so other currencies aren't misread
+      pay: /^\$[\d.,]+K?\s*[-–]\s*\$[\d.,]+K?$/i.test(job.compensation?.scrapeableCompensationSalarySummary?.trim() ?? "")
+        ? `${job.compensation!.scrapeableCompensationSalarySummary!.trim()} USD`
+        : null,
     }))
 }
 
@@ -216,7 +257,9 @@ export async function fetchBoardJobs(board: JobBoard, now = new Date()): Promise
     const family = classifyTitle(title)
     if (!family) return []
 
-    const text = (posting.html ? htmlToText(posting.html) : (posting.text ?? "").trim()).slice(0, maxDescriptionLength)
+    const body = posting.html ? htmlToText(posting.html) : (posting.text ?? "").trim()
+    // The board's structured pay range goes first, so matching can read it (see lib/jobs/salary.ts)
+    const text = (posting.pay ? `Pay range: ${posting.pay}\n\n${body}` : body).slice(0, maxDescriptionLength)
     const vocabulary = roleFamilies.find((item) => item.id === family.id)?.vocabulary ?? []
 
     return [

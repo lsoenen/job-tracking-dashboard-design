@@ -4,19 +4,32 @@ import { createContext, useContext, useEffect, useState, useTransition, type Rea
 import { usePathname, useRouter } from "next/navigation"
 import { toast } from "sonner"
 
-import { completeOnboarding } from "@/app/(onboarding)/onboarding/actions"
+import { completeOnboarding, findJobMatches } from "@/app/(onboarding)/onboarding/actions"
 import {
   careerLevelIds,
   effectiveSalary,
   emptyAnswers,
   emptyRole,
   furthestAllowedStep,
-  matchJobs,
   onboardingSteps,
   suggestedCompanies,
+  workplaceIds,
+  type JobMatchResult,
   type OnboardingAnswers,
   type RoleAnswers,
 } from "@/lib/onboarding"
+
+export type MatchesState =
+  | { status: "idle" }
+  | { status: "loading"; key: string }
+  | { status: "ready"; key: string; result: JobMatchResult }
+  | { status: "error"; key: string; error: string }
+
+/** The answers that decide matches; when this changes, matches are fetched again */
+function searchKey(answers: OnboardingAnswers) {
+  const { role, industries, companies } = answers
+  return JSON.stringify({ role, industries, companies, salary: effectiveSalary(answers) })
+}
 
 // The answers live here, shared by every step, and are only saved to the account when the
 // user finishes. A draft copy is kept in this browser so a refresh or "finish later" doesn't lose it.
@@ -33,6 +46,9 @@ type OnboardingContextValue = {
   update: (patch: Partial<OnboardingAnswers>) => void
   updateRole: (patch: Partial<RoleAnswers>) => void
   toggle: (key: "industries" | "companies" | "savedJobIds", id: string) => void
+  matches: MatchesState
+  /** Fetches matches for the current answers, unless they're already loaded or loading */
+  loadMatches: (options?: { force?: boolean }) => void
   finish: () => void
   isFinishing: boolean
 }
@@ -54,6 +70,8 @@ function readDraft(): Partial<OnboardingAnswers> | null {
               level: role.level && careerLevelIds.includes(role.level) ? role.level : null,
               direction: role.direction === "change" ? "change" : "grow",
               targetRole: typeof role.targetRole === "string" ? role.targetRole : "",
+              workplace: role.workplace && workplaceIds.includes(role.workplace) ? role.workplace : "anywhere",
+              city: typeof role.city === "string" ? role.city : "",
             }
           : undefined,
       industries: Array.isArray(draft.industries) ? draft.industries : [],
@@ -90,6 +108,7 @@ export function OnboardingProvider({
   const [answers, setAnswers] = useState<OnboardingAnswers>({ ...emptyAnswers, role: { ...emptyRole, ...initialRole } })
   const [ready, setReady] = useState(false)
   const [isFinishing, startFinishing] = useTransition()
+  const [matches, setMatches] = useState<MatchesState>({ status: "idle" })
 
   const currentStepIndex = onboardingSteps.findIndex((step) => pathname.startsWith(step.href))
 
@@ -138,9 +157,28 @@ export function OnboardingProvider({
     })
   }
 
+  function loadMatches({ force = false } = {}) {
+    const key = searchKey(answers)
+    // Same answers as last time: keep what we have (after an error, only "Try again" retries)
+    if (!force && matches.status !== "idle" && matches.key === key) return
+    setMatches({ status: "loading", key })
+    void findJobMatches({ ...answers, salary: effectiveSalary(answers) }).then(
+      (response) => {
+        // Ignore a slow reply for answers that have since changed
+        setMatches((current) => {
+          if (current.status !== "loading" || current.key !== key) return current
+          return response.result
+            ? { status: "ready", key, result: response.result }
+            : { status: "error", key, error: response.error ?? "We couldn't load job matches right now." }
+        })
+      },
+      () => setMatches({ status: "error", key, error: "We couldn't reach Pursuit. Check your connection and try again." }),
+    )
+  }
+
   function finish() {
-    // A job saved earlier may no longer match after going back and changing answers
-    const matchIds = new Set(matchJobs(answers).map((job) => job.id))
+    // A job saved earlier may no longer be among the matches after going back and changing answers
+    const matchIds = new Set(matches.status === "ready" ? matches.result.matches.map((job) => job.id) : [])
     const toSave = {
       ...answers,
       salary: effectiveSalary(answers),
@@ -161,7 +199,7 @@ export function OnboardingProvider({
 
   return (
     <OnboardingContext.Provider
-      value={{ answers, firstName, ready, currentStepIndex, update, updateRole, toggle, finish, isFinishing }}
+      value={{ answers, firstName, ready, currentStepIndex, update, updateRole, toggle, matches, loadMatches, finish, isFinishing }}
     >
       {children}
     </OnboardingContext.Provider>
