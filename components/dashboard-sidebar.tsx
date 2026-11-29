@@ -21,10 +21,11 @@ const navigation: {
   count?: string
   comingSoon?: boolean
 }[] = [
+  // In the order of a search: find roles, track them, prepare for interviews
   { id: "overview", label: "Overview", href: "/", icon: ChartNoAxesCombined },
+  { id: "canvas", label: "Canvas", href: "/canvas", icon: LayoutGrid },
   { id: "applications", label: "Applications", href: "/applications", icon: BriefcaseBusiness },
   { id: "interview", label: "Interview", href: "/interviews", icon: MessageSquareText },
-  { id: "canvas", label: "Canvas", href: "/canvas", icon: LayoutGrid },
 ]
 
 function PursuitLogo({ collapsed }: { collapsed: boolean }) {
