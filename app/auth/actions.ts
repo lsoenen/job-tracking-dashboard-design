@@ -105,5 +105,6 @@ export async function updatePassword(_state: AuthFormState, formData: FormData):
 export async function signOut() {
   const supabase = await createClient()
   await supabase.auth.signOut()
-  redirect("/login")
+  // Signed-out visitors to / see the landing page (see lib/supabase/proxy.ts)
+  redirect("/")
 }
