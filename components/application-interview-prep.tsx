@@ -79,15 +79,8 @@ export function ApplicationInterviewPrep({ application }: { application: Applica
   }
 
   return (
-    <section aria-labelledby="interview-prep-title" className="flex flex-col gap-5">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">Interview prep</p>
-          <h2 id="interview-prep-title" className="mt-1 text-xl font-semibold tracking-tight">Walk in with a point of view</h2>
-          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-            Build a question set around {application.role} at {application.company}, then shape your own answers.
-          </p>
-        </div>
+    <section aria-label="Interview prep" className="flex flex-col gap-5">
+      <div className="flex justify-end">
         <Button type="button" onClick={generateQuestions} disabled={isGenerating} className="w-full shrink-0 sm:w-auto">
           {isGenerating ? (
             <LoaderCircle aria-hidden="true" data-icon="inline-start" className="animate-spin" />
