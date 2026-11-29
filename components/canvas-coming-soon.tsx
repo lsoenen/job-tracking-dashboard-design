@@ -56,7 +56,7 @@ export function CanvasComingSoon({ existing }: { existing: Interest | null }) {
               </span>
               <Badge variant="outline">Coming soon</Badge>
             </div>
-            <h1 id="page-title" className="mt-5 text-[28px] font-medium tracking-tight sm:text-[32px]">Canvas</h1>
+            <h1 id="page-title" className="mt-5 text-[28px] font-semibold tracking-tight sm:text-[32px]">Canvas</h1>
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
               We&apos;re building Canvas: open roles from companies&apos; own job boards, ranked by how well they fit your
               profile, so you can add the good ones straight to your tracker.

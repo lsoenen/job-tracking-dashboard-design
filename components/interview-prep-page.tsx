@@ -83,7 +83,7 @@ export function InterviewPrepPage({
               </span>
               <div>
                 <Badge variant="outline" className="mb-2">{persona.label} persona</Badge>
-                <h1 id="page-title" className="text-[26px] font-medium tracking-tight sm:text-[30px]">{persona.title}</h1>
+                <h1 id="page-title" className="text-[26px] font-semibold tracking-tight sm:text-[30px]">{persona.title}</h1>
                 <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
                   {persona.focus} Common prompts for your {profile.headline.toLowerCase()} profile.
                 </p>

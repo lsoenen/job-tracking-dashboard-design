@@ -38,7 +38,7 @@ export function ApplicationDetailsPage({ applicationId }: { applicationId: strin
                   </Avatar>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-muted-foreground">{application.company}</p>
-                    <h1 className="mt-1 text-[28px] font-medium leading-tight tracking-tight sm:text-[32px]">{application.role}</h1>
+                    <h1 className="mt-1 text-[28px] font-semibold leading-tight tracking-tight sm:text-[32px]">{application.role}</h1>
                     <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
                       <ApplicationStatusControl application={application} onStatusChange={updateApplicationStatus} size="md" />
                       <span>{application.appliedDate ? `Applied ${format(parseISO(application.appliedDate), "MMM d, yyyy")}` : "Not applied yet"}</span>

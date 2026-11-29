@@ -129,7 +129,7 @@ export function AccountPage() {
       <DashboardSidebar activePage="account" />
       <main className="mx-auto w-full max-w-[1320px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-9">
         <header className="mb-7">
-          <h1 className="text-[28px] font-medium tracking-tight sm:text-[32px]">Account</h1>
+          <h1 className="text-[28px] font-semibold tracking-tight sm:text-[32px]">Account</h1>
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
             Add a few details about your experience to personalize your recommended roles.
           </p>

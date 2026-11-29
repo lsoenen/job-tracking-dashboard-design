@@ -41,7 +41,7 @@ export function AuthForm({
   return (
     <Card className="w-full max-w-[400px] border-border shadow-none">
       <CardHeader>
-        <h1 className="text-xl font-medium tracking-tight">{title}</h1>
+        <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
         <CardDescription>{description}</CardDescription>
       </CardHeader>
       <CardContent>
