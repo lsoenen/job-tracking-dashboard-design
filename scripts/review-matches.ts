@@ -50,6 +50,16 @@ const profiles: { name: string; profile: MatchProfile }[] = [
     },
   },
   {
+    // A title whose last word isn't the role ("Specialist") once matched nothing
+    name: "Mid-level UX design specialist, wide open",
+    profile: {
+      role: { title: "UX Design Specialist", yearsExperience: 6, level: "mid", direction: "grow", targetRole: "", workplace: "anywhere", city: "" },
+      industries: ["fintech", "healthcare", "technology", "climate", "ecommerce", "media", "education", "professional-services"],
+      companies: [],
+      salary: { min: 100_000, max: 160_000, flexible: true },
+    },
+  },
+  {
     name: "Design manager in media, New York",
     profile: {
       role: { title: "Design Manager", yearsExperience: 10, level: "manager", direction: "grow", targetRole: "", workplace: "near", city: "New York" },

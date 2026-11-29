@@ -107,8 +107,27 @@ function withoutLevel(title: string) {
   return plain || title.trim()
 }
 
+/** The words a family's job titles always contain (as title stems): "designer" → "design" */
+const familyCores: Record<string, string[]> = {
+  "product-design": ["design"],
+  "design-engineering": ["engine", "technologist"],
+  "product-management": ["manag", "owner"],
+  "software-engineering": ["engine", "develop"],
+}
+
+/** What a job title has to match: the family's core word, or the specific craft they named */
+type TitleTarget = { stems: string[]; cores: string[]; label: string }
+
+function titleTarget(title: string, family: { id: string; label: string }): TitleTarget {
+  const stems = titleStems(title)
+  // "UX Researcher" or "Visual Designer" asks for that craft specifically, not design in general
+  const crafts = stems.filter((stem) => craftStems.has(stem))
+  return { stems, cores: crafts.length > 0 ? crafts : (familyCores[family.id] ?? stems.slice(-1)), label: family.label }
+}
+
 /** Simple, explainable scoring: used to pick what Claude sees, and on its own if Claude is unavailable */
-function scoreByRules(candidate: Omit<Candidate, "rules">, profile: MatchProfile, wanted: string[]) {
+function scoreByRules(candidate: Omit<Candidate, "rules">, profile: MatchProfile, target: TitleTarget) {
+  const wanted = target.stems
   const reasons: string[] = []
   const concerns: string[] = []
   let score = 35
@@ -123,20 +142,22 @@ function scoreByRules(candidate: Omit<Candidate, "rules">, profile: MatchProfile
 
   const stems = new Set(roleStems(candidate.title))
   const shared = wanted.filter((stem) => stems.has(stem)).length
-  // Jobs are already limited to the right family, so the role's core word is what must match:
-  // "UX Designer" fits "Product Designer" (both "design"), "Design Manager" needs a "manager" title.
-  const core = wanted[wanted.length - 1]
-  // A neighbouring craft ("Product Creative Designer", "Visual Designer") isn't the same role
+  // Jobs are already limited to the right family, so the family's core word is what must match:
+  // "UX Design Specialist" and "UX Designer" both fit "Product Designer" (all "design").
+  // A neighbouring craft ("Product Creative Designer", "Visual Designer") isn't the same role.
   const otherCraft = [...stems].some((stem) => craftStems.has(stem) && !wanted.includes(stem))
-  const titleFits = Boolean(core) && stems.has(core) && !otherCraft
+  const titleFits = target.cores.some((core) => stems.has(core)) && !otherCraft
   const changing = profile.role.direction === "change" && profile.role.targetRole.trim().length > 0
   if (titleFits) {
     // Every word of their title present ("UX Designer" → "Senior UX Designer") ranks a little higher
-    score += shared === wanted.length ? 20 : 15
+    const exact = shared === wanted.length
+    score += exact ? 20 : 15
     reasons.push(
       changing
         ? `Your ${profile.role.title.trim()} background carries over to ${profile.role.targetRole.trim()} work`
-        : `A ${withoutLevel(profile.role.title)} role, close to what you do today`,
+        : exact
+          ? `A ${withoutLevel(profile.role.title)} role, close to what you do today`
+          : `A ${target.label.toLowerCase()} role, close to what you do today`,
     )
   } else if (shared > 0) {
     score += 10
@@ -146,8 +167,9 @@ function scoreByRules(candidate: Omit<Candidate, "rules">, profile: MatchProfile
   if (candidate.level && userLevel && candidate.level === userLevel) {
     score += 10
     reasons.push(`${levelLabel(userLevel)} level, in line with your experience`)
-  } else if (candidate.level === null) {
-    score += 3
+  } else {
+    // Already within their level range (the hard filter), just not an exact match or not stated
+    score += 5
   }
 
   const age = candidate.postedDaysAgo
@@ -249,7 +271,7 @@ export async function getJobMatches(
   // Hard filters: level (same or one up; one down too when changing direction), location, duplicates
   const userLevel = levelIndex(profile.role.level ?? "senior")
   const changing = profile.role.direction === "change"
-  const wanted = titleStems(title)
+  const target = titleTarget(title, family)
   const seen = new Set<string>()
   const filtered: Omit<Candidate, "rules" | "salary" | "description">[] = []
 
@@ -280,7 +302,7 @@ export async function getJobMatches(
 
   // Read the full text of the most promising ones, for pay and for Claude
   const roughlyRanked = filtered
-    .map((candidate) => ({ candidate, rough: scoreByRules({ ...candidate, salary: null, description: "" }, profile, wanted).score }))
+    .map((candidate) => ({ candidate, rough: scoreByRules({ ...candidate, salary: null, description: "" }, profile, target).score }))
     .sort((a, b) => b.rough - a.rough)
     .slice(0, detailLimit)
     .map(({ candidate }) => candidate)
@@ -300,7 +322,7 @@ export async function getJobMatches(
     // Pay only rules a job out when the posting states it and they aren't flexible
     if (salary && !profile.salary.flexible && !overlaps(salary, profile.salary)) continue
     const withText = { ...candidate, salary, description }
-    candidates.push({ ...withText, rules: scoreByRules(withText, profile, wanted) })
+    candidates.push({ ...withText, rules: scoreByRules(withText, profile, target) })
   }
   candidates.sort((a, b) => b.rules.score - a.rules.score)
   const shortlist = candidates.slice(0, rerankLimit)
