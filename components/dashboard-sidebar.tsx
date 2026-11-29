@@ -24,7 +24,7 @@ const navigation: {
   { id: "overview", label: "Overview", href: "/", icon: ChartNoAxesCombined },
   { id: "applications", label: "Applications", href: "/applications", icon: BriefcaseBusiness },
   { id: "interview", label: "Interview", href: "/interviews", icon: MessageSquareText },
-  { id: "canvas", label: "Canvas", href: "/canvas", icon: LayoutGrid, comingSoon: true },
+  { id: "canvas", label: "Canvas", href: "/canvas", icon: LayoutGrid },
 ]
 
 function PursuitLogo({ collapsed }: { collapsed: boolean }) {

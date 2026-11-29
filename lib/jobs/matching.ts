@@ -90,6 +90,9 @@ function roleStems(title: string) {
   return main.length >= 2 ? main : titleStems(title)
 }
 
+/** Words that name a different craft than the one asked for (as title stems) */
+const craftStems = new Set(["creative", "visual", "brand", "content", "graphic", "motion", "marketing", "illustrat", "copywrit"])
+
 /** "Senior Product Designer" → "product designer" */
 function withoutLevel(title: string) {
   const plain = title
@@ -115,7 +118,9 @@ function scoreByRules(candidate: Omit<Candidate, "rules">, profile: MatchProfile
 
   const stems = new Set(roleStems(candidate.title))
   const shared = wanted.filter((stem) => stems.has(stem)).length
-  const titleFits = wanted.length > 0 && shared === wanted.length
+  // A neighbouring craft ("Product Creative Designer", "Visual Designer") isn't the same role
+  const otherCraft = [...stems].some((stem) => craftStems.has(stem) && !wanted.includes(stem))
+  const titleFits = wanted.length > 0 && shared === wanted.length && !otherCraft
   const changing = profile.role.direction === "change" && profile.role.targetRole.trim().length > 0
   if (titleFits) {
     score += 20
@@ -191,8 +196,16 @@ function toJobMatch(candidate: Candidate, scored: { score: number; matchReasons:
  * Real job matches from companies' public job boards (Greenhouse, Lever, Ashby), synced daily
  * into the `jobs` table. Hard rules filter first; then Claude (or simple rules, if Claude is
  * unavailable) scores what's left. Only strong matches (70+) come back, never padding.
+ *
+ * Onboarding uses the defaults (Claude, best 8). Canvas lists every strong match by the rules,
+ * so it stays instant and free on each visit.
  */
-export async function getJobMatches(supabase: SupabaseClient, profile: MatchProfile): Promise<JobMatchResult & { usage?: RerankUsage }> {
+export async function getJobMatches(
+  supabase: SupabaseClient,
+  profile: MatchProfile,
+  options: { useClaude?: boolean; limit?: number } = {},
+): Promise<JobMatchResult & { usage?: RerankUsage }> {
+  const { useClaude = true, limit = maxShown } = options
   const startedAt = Date.now()
   const title = searchTitle(profile)
   const family = classifyTitle(title) ?? familiesForHeadline(title)[0] ?? roleFamilies[0]
@@ -242,7 +255,8 @@ export async function getJobMatches(supabase: SupabaseClient, profile: MatchProf
     }
     if (!fitsLocation(row.location, row.is_remote, profile.role.workplace, profile.role.city)) continue
 
-    const key = [row.company.toLowerCase(), titleStems(row.title).join(" "), (row.location ?? "").toLowerCase()].join("|")
+    // The same role posted in several cities (or on two boards) shows once: the newest copy
+    const key = [row.company.toLowerCase(), row.title.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()].join("|")
     if (seen.has(key)) continue
     seen.add(key)
 
@@ -282,8 +296,8 @@ export async function getJobMatches(supabase: SupabaseClient, profile: MatchProf
   candidates.sort((a, b) => b.rules.score - a.rules.score)
   const shortlist = candidates.slice(0, rerankLimit)
 
-  // Claude scores the shortlist; if it can't, the rules' scores stand
-  const reranked = await rerankWithClaude(
+  // Claude scores the shortlist; if it can't (or isn't asked to), the rules' scores stand
+  const reranked = !useClaude ? null : await rerankWithClaude(
     describeProfile(profile, unlistedCompanies),
     shortlist.map(
       (candidate): RerankCandidate => ({
@@ -310,13 +324,13 @@ export async function getJobMatches(supabase: SupabaseClient, profile: MatchProf
     matches = reranked.results
       .filter((result) => result.score >= minScore && byId.has(result.id))
       .sort((a, b) => b.score - a.score)
-      .slice(0, maxShown)
+      .slice(0, limit)
       .map((result) => toJobMatch(byId.get(result.id)!, result))
   } else {
     // Without Claude to judge nearby crafts (e.g. visual vs. product design), the title must clearly fit
-    matches = shortlist
+    matches = candidates
       .filter((candidate) => candidate.rules.titleFits && candidate.rules.score >= minScore)
-      .slice(0, maxShown)
+      .slice(0, limit)
       .map((candidate) =>
         toJobMatch(candidate, { score: candidate.rules.score, matchReasons: candidate.rules.reasons, concerns: candidate.rules.concerns }),
       )

@@ -1,31 +1,47 @@
 import type { Metadata } from "next"
 
-import { CanvasComingSoon } from "@/components/canvas-coming-soon"
+import { CanvasMatches } from "@/components/canvas-matches"
+import { canvasLimit, preferencesFromProfile } from "@/lib/job-preferences"
+import { getJobMatches } from "@/lib/jobs/matching"
+import type { JobMatchResult } from "@/lib/onboarding"
 import { createClient } from "@/lib/supabase/server"
-import { CanvasBoard } from "./canvas-board"
-
-// Canvas is paused while we gather interest. Set to true to bring the full job board back.
-const canvasLaunched = false
 
 export const metadata: Metadata = {
   title: "Canvas | Pursuit",
-  description: canvasLaunched
-    ? "Open roles from company job boards, ranked by how well they fit your profile."
-    : "Canvas is coming soon. Leave your email to hear when it's ready or help shape it.",
+  description: "Open roles from company career pages that fit what you're looking for.",
 }
 
 export default async function CanvasRoute() {
-  if (canvasLaunched) return <CanvasBoard />
-
-  // Show the person's earlier sign-up, if they've already left one
   const supabase = await createClient()
-  const { data, error } = await supabase
-    .from("feature_interest")
-    .select("email, note")
-    .eq("feature", "canvas")
+  const { data: claimsData } = await supabase.auth.getClaims()
+  const { data: profile, error: profileError } = await supabase
+    .from("profiles")
+    .select("headline, years_experience, job_preferences")
+    .eq("id", claimsData?.claims?.sub ?? "")
     .maybeSingle()
+  if (profileError) console.error("Failed to load preferences for Canvas:", profileError.message)
 
-  if (error) console.error("Failed to load Canvas interest:", error.message)
+  const preferences = profile ? preferencesFromProfile(profile) : null
 
-  return <CanvasComingSoon existing={data ? { email: data.email as string, note: data.note as string } : null} />
+  let result: JobMatchResult | null = null
+  let loadFailed = false
+  if (preferences) {
+    try {
+      // Rules only: instant and free on every visit (onboarding is where Claude ranks)
+      const { usage: _usage, ...matches } = await getJobMatches(supabase, preferences, { useClaude: false, limit: canvasLimit })
+      result = matches
+    } catch (error) {
+      console.error("Canvas matching failed:", error instanceof Error ? error.message : error)
+      loadFailed = true
+    }
+  }
+
+  return (
+    <CanvasMatches
+      initialPreferences={preferences}
+      initialResult={result}
+      loadFailed={loadFailed}
+      suggestedTitle={profile?.headline ?? ""}
+    />
+  )
 }

@@ -2,38 +2,11 @@
 
 import { z } from "zod"
 
+import { preferencesSchema as searchSchema, preferencesToStored } from "@/lib/job-preferences"
 import { getJobMatches } from "@/lib/jobs/matching"
 import { companyLogoUrl } from "@/lib/jobs/sources"
-import { careerLevelIds, findCompany, industryIds, workplaceIds, type JobMatchResult } from "@/lib/onboarding"
+import { findCompany, type JobMatchResult } from "@/lib/onboarding"
 import { createClient } from "@/lib/supabase/server"
-
-const roleSchema = z
-  .object({
-    title: z.string().trim().min(1).max(120),
-    yearsExperience: z.number().int().min(0).max(80).nullable(),
-    level: z.enum(careerLevelIds),
-    direction: z.enum(["grow", "change"]),
-    targetRole: z.string().trim().max(120),
-    // Older drafts predate the location question; treat them as "anywhere in the US"
-    workplace: z.enum(workplaceIds).default("anywhere"),
-    city: z.string().trim().max(80).default(""),
-  })
-  .refine((role) => role.direction === "grow" || role.targetRole.length > 0)
-
-const salarySchema = z
-  .object({
-    min: z.number().int().min(0).max(2_000_000),
-    max: z.number().int().min(0).max(2_000_000),
-    flexible: z.boolean(),
-  })
-  .refine((salary) => salary.max >= salary.min)
-
-const searchSchema = z.object({
-  role: roleSchema,
-  industries: z.array(z.enum(industryIds)).min(1).max(industryIds.length),
-  companies: z.array(z.string().max(64)).max(50),
-  salary: salarySchema,
-})
 
 const answersSchema = searchSchema.extend({
   savedJobIds: z.array(z.string().max(200)).max(50),
@@ -77,18 +50,7 @@ export async function completeOnboarding(input: unknown): Promise<{ error?: stri
       // The profile's title and experience feed role matching elsewhere in the app
       headline: answers.role.title,
       ...(answers.role.yearsExperience !== null && { years_experience: answers.role.yearsExperience }),
-      job_preferences: {
-        role: {
-          level: answers.role.level,
-          direction: answers.role.direction,
-          targetRole: answers.role.direction === "change" ? answers.role.targetRole : null,
-          workplace: answers.role.workplace,
-          city: answers.role.workplace === "near" ? answers.role.city : null,
-        },
-        industries: answers.industries,
-        companies: answers.companies.filter((id) => findCompany(id)),
-        salary: answers.salary,
-      },
+      job_preferences: preferencesToStored({ ...answers, companies: answers.companies.filter((id) => findCompany(id)) }),
       onboarding_completed_at: new Date().toISOString(),
     })
     .eq("id", userId)
