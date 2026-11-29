@@ -2,16 +2,25 @@
 
 import { z } from "zod"
 
-import { companyLogo, findCompany, findJob, industryIds, salaryBounds } from "@/lib/onboarding"
+import { careerLevelIds, companyLogo, findCompany, findJob, industryIds } from "@/lib/onboarding"
 import { createClient } from "@/lib/supabase/server"
 
 const answersSchema = z.object({
+  role: z
+    .object({
+      title: z.string().trim().min(1).max(120),
+      yearsExperience: z.number().int().min(0).max(80).nullable(),
+      level: z.enum(careerLevelIds),
+      direction: z.enum(["grow", "change"]),
+      targetRole: z.string().trim().max(120),
+    })
+    .refine((role) => role.direction === "grow" || role.targetRole.length > 0),
   industries: z.array(z.enum(industryIds)).min(1).max(industryIds.length),
   companies: z.array(z.string().max(64)).max(50),
   salary: z
     .object({
-      min: z.number().int().min(0).max(salaryBounds.max * 2),
-      max: z.number().int().min(0).max(salaryBounds.max * 2),
+      min: z.number().int().min(0).max(2_000_000),
+      max: z.number().int().min(0).max(2_000_000),
       flexible: z.boolean(),
     })
     .refine((salary) => salary.max >= salary.min),
@@ -19,8 +28,8 @@ const answersSchema = z.object({
 })
 
 /**
- * Saves everything the user answered in onboarding in one go: their preferences on the
- * profile, and each favorited job as an "Interested" row in the applications tracker.
+ * Saves everything the user answered in onboarding in one go: their role and preferences on
+ * the profile, and each favorited job as an "Interested" row in the applications tracker.
  */
 export async function completeOnboarding(input: unknown): Promise<{ error?: string }> {
   const parsed = answersSchema.safeParse(input)
@@ -35,7 +44,15 @@ export async function completeOnboarding(input: unknown): Promise<{ error?: stri
   const { error: profileError } = await supabase
     .from("profiles")
     .update({
+      // The profile's title and experience feed role matching elsewhere in the app
+      headline: answers.role.title,
+      ...(answers.role.yearsExperience !== null && { years_experience: answers.role.yearsExperience }),
       job_preferences: {
+        role: {
+          level: answers.role.level,
+          direction: answers.role.direction,
+          targetRole: answers.role.direction === "change" ? answers.role.targetRole : null,
+        },
         industries: answers.industries,
         companies: answers.companies.filter((id) => findCompany(id)),
         salary: answers.salary,

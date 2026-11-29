@@ -8,7 +8,7 @@ import { useOnboarding } from "@/components/onboarding/onboarding-provider"
 import { SectionLabel, StepFooter, StepHeader } from "@/components/onboarding/step-layout"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { findCompany, formatSalaryRange, industryLabel, matchJobs } from "@/lib/onboarding"
+import { effectiveSalary, findCompany, formatSalaryRange, industryLabel, matchJobs } from "@/lib/onboarding"
 
 const initiallyShown = 6
 
@@ -19,17 +19,18 @@ export function MatchesStep() {
   const matches = matchJobs(answers)
   const shown = showAll ? matches : matches.slice(0, initiallyShown)
   const savedCount = matches.filter((job) => answers.savedJobIds.includes(job.id)).length
+  const salary = effectiveSalary(answers)
   const basedOn = [
     ...answers.companies.flatMap((id) => findCompany(id)?.name ?? []),
     ...answers.industries.map(industryLabel),
-    answers.salary.flexible ? "Flexible salary" : formatSalaryRange(answers.salary.min, answers.salary.max),
+    salary.flexible ? "Flexible salary" : formatSalaryRange(salary.min, salary.max),
   ]
 
   return (
     <>
       <StepHeader
         title="Jobs that match your search"
-        description="We found these using your companies, industries and salary range. Save the ones you like to start your tracker."
+        description="We found these on job boards using your role, industries, companies and salary range. Save the ones you like to start your tracker."
       />
 
       <section className="mt-8 flex flex-col gap-5" aria-label="Job matches">
@@ -44,7 +45,7 @@ export function MatchesStep() {
               {item}
             </Badge>
           ))}
-          <Link href="/onboarding/industries" className="px-1 text-xs font-medium hover:underline">
+          <Link href="/onboarding/role" className="px-1 text-xs font-medium hover:underline">
             Edit
           </Link>
         </div>

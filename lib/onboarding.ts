@@ -8,13 +8,42 @@ import { companyLogoUrl } from "@/lib/jobs/sources"
 // Steps
 // ---------------------------------------------------------------------------
 export const onboardingSteps = [
-  { id: "industries", label: "Industries", href: "/onboarding/industries" },
-  { id: "companies", label: "Companies", href: "/onboarding/companies" },
-  { id: "salary", label: "Salary range", href: "/onboarding/salary" },
-  { id: "matches", label: "Job matches", href: "/onboarding/matches" },
+  { id: "role", label: "Your role", summary: "What you do today and where you want to grow", href: "/onboarding/role" },
+  { id: "industries", label: "Industries", summary: "The spaces you want to work in", href: "/onboarding/industries" },
+  { id: "companies", label: "Companies", summary: "Teams you'd be excited to join", href: "/onboarding/companies" },
+  { id: "salary", label: "Salary range", summary: "A range we'll suggest from the market", href: "/onboarding/salary" },
+  { id: "matches", label: "Job matches", summary: "Save openings to start your tracker", href: "/onboarding/matches" },
 ] as const
 
 export type OnboardingStepId = (typeof onboardingSteps)[number]["id"]
+
+// ---------------------------------------------------------------------------
+// Role
+// ---------------------------------------------------------------------------
+export const careerLevels = [
+  { id: "entry", label: "Entry" },
+  { id: "mid", label: "Mid" },
+  { id: "senior", label: "Senior" },
+  { id: "lead", label: "Lead / Staff" },
+  { id: "manager", label: "Manager" },
+] as const
+
+export type CareerLevel = (typeof careerLevels)[number]["id"]
+export const careerLevelIds = careerLevels.map((level) => level.id) as [CareerLevel, ...CareerLevel[]]
+
+export type CareerDirection = "grow" | "change"
+
+/** Common next roles for someone leaving product design */
+export const directionSuggestions = ["Product Manager", "UX Researcher", "Design Engineer", "Design Ops"]
+
+export type RoleAnswers = {
+  title: string
+  yearsExperience: number | null
+  level: CareerLevel | null
+  direction: CareerDirection
+  /** Only used when changing direction */
+  targetRole: string
+}
 
 // ---------------------------------------------------------------------------
 // Answers: one shared object for the whole flow, saved when the user finishes
@@ -22,10 +51,12 @@ export type OnboardingStepId = (typeof onboardingSteps)[number]["id"]
 export type SalaryRange = { min: number; max: number; flexible: boolean }
 
 export type OnboardingAnswers = {
+  role: RoleAnswers
   industries: IndustryId[]
   /** Company ids from `onboardingCompanies` */
   companies: string[]
-  salary: SalaryRange
+  /** Null until the user adjusts it; until then the market suggestion for their level is used */
+  salary: SalaryRange | null
   /** Job ids from `onboardingJobs` the user favorited */
   savedJobIds: string[]
 }
@@ -128,20 +159,47 @@ export function suggestedCompanies(industryIdsPicked: IndustryId[]) {
 // ---------------------------------------------------------------------------
 // Salary market (mock)
 // ---------------------------------------------------------------------------
-export const salaryBounds = { min: 90_000, max: 210_000, step: 5_000 }
-export const suggestedSalary: SalaryRange = { min: 130_000, max: 160_000, flexible: false }
-export const marketMedian = 146_000
+const salaryStep = 5_000
 
-/** Relative number of postings in each $5k bucket from $90k up, shaped like a typical market */
-export const salaryHistogram = Array.from(
-  { length: (salaryBounds.max - salaryBounds.min) / salaryBounds.step + 1 },
-  (_, index) => {
-    const bucketStart = salaryBounds.min + index * salaryBounds.step
+/** Mock market numbers per level: median and the range we suggest */
+const marketByLevel: Record<CareerLevel, { median: number; min: number; max: number }> = {
+  entry: { median: 86_000, min: 75_000, max: 95_000 },
+  mid: { median: 118_000, min: 105_000, max: 130_000 },
+  senior: { median: 146_000, min: 130_000, max: 160_000 },
+  lead: { median: 176_000, min: 160_000, max: 195_000 },
+  manager: { median: 182_000, min: 165_000, max: 200_000 },
+}
+
+export type SalaryMarket = {
+  median: number
+  suggested: SalaryRange
+  bounds: { min: number; max: number; step: number }
+  /** Relative number of postings in each $5k bucket, shaped like a typical market */
+  histogram: { bucketStart: number; weight: number }[]
+}
+
+export function salaryMarket(level: CareerLevel | null): SalaryMarket {
+  const { median, min, max } = marketByLevel[level ?? "senior"]
+  // A $120k-wide window around the median, e.g. $90k–$210k for senior roles
+  const boundsMin = Math.floor((median - 56_000) / salaryStep) * salaryStep
+  const bounds = { min: boundsMin, max: boundsMin + 120_000, step: salaryStep }
+  const histogram = Array.from({ length: (bounds.max - bounds.min) / salaryStep + 1 }, (_, index) => {
+    const bucketStart = bounds.min + index * salaryStep
     const spread = 22_000
-    const weight = Math.exp(-((bucketStart + salaryBounds.step / 2 - marketMedian) ** 2) / (2 * spread ** 2))
+    const weight = Math.exp(-((bucketStart + salaryStep / 2 - median) ** 2) / (2 * spread ** 2))
     return { bucketStart, weight: Math.max(0.06, Math.round(weight * 100) / 100) }
-  },
-)
+  })
+  return { median, suggested: { min, max, flexible: false }, bounds, histogram }
+}
+
+/** The salary range in effect: the user's own, or the suggestion for their level */
+export function effectiveSalary(answers: Pick<OnboardingAnswers, "salary" | "role">): SalaryRange {
+  return answers.salary ?? salaryMarket(answers.role.level).suggested
+}
+
+export function levelLabel(level: CareerLevel | null) {
+  return careerLevels.find((item) => item.id === level)?.label ?? ""
+}
 
 export function formatSalary(value: number, { compact = false } = {}) {
   if (compact) return `$${Math.round(value / 1000)}k`
@@ -227,9 +285,10 @@ export type JobMatch = OnboardingJob & {
  * Jobs at the user's chosen companies or in their industries. Unless they're flexible on
  * salary, a job's range has to overlap theirs. Chosen companies come first, then newest.
  */
-export function matchJobs(answers: Pick<OnboardingAnswers, "industries" | "companies" | "salary">): JobMatch[] {
+export function matchJobs(answers: Pick<OnboardingAnswers, "industries" | "companies" | "salary" | "role">): JobMatch[] {
   const chosen = new Set(answers.companies)
   const chosenIndustries = new Set(answers.industries)
+  const salary = effectiveSalary(answers)
 
   return onboardingJobs
     .flatMap((item) => {
@@ -237,8 +296,8 @@ export function matchJobs(answers: Pick<OnboardingAnswers, "industries" | "compa
       if (!itemCompany) return []
       const isTargetCompany = chosen.has(itemCompany.id)
       if (!isTargetCompany && !chosenIndustries.has(itemCompany.industry)) return []
-      const overlaps = item.salaryMax >= answers.salary.min && item.salaryMin <= answers.salary.max
-      if (!answers.salary.flexible && !overlaps) return []
+      const overlaps = item.salaryMax >= salary.min && item.salaryMin <= salary.max
+      if (!salary.flexible && !overlaps) return []
       return [{ ...item, company: itemCompany, isTargetCompany }]
     })
     .sort((a, b) => Number(b.isTargetCompany) - Number(a.isTargetCompany) || a.postedDaysAgo - b.postedDaysAgo)
@@ -255,22 +314,43 @@ export function postedLabel(daysAgo: number) {
 // ---------------------------------------------------------------------------
 // Progress
 // ---------------------------------------------------------------------------
+export const emptyRole: RoleAnswers = {
+  title: "",
+  yearsExperience: null,
+  level: null,
+  direction: "grow",
+  targetRole: "",
+}
+
 export const emptyAnswers: OnboardingAnswers = {
+  role: emptyRole,
   industries: [],
   companies: [],
-  salary: suggestedSalary,
+  salary: null,
   savedJobIds: [],
+}
+
+export function isRoleComplete(role: RoleAnswers) {
+  return (
+    role.title.trim().length > 0 &&
+    role.level !== null &&
+    (role.direction === "grow" || role.targetRole.trim().length > 0)
+  )
 }
 
 /** Whether a step's answer is complete enough to move past it */
 export function isStepComplete(step: OnboardingStepId, answers: OnboardingAnswers) {
   switch (step) {
+    case "role":
+      return isRoleComplete(answers.role)
     case "industries":
       return answers.industries.length > 0
     case "companies":
       return answers.companies.length > 0
-    case "salary":
-      return answers.salary.min > 0 && answers.salary.max >= answers.salary.min
+    case "salary": {
+      const salary = effectiveSalary(answers)
+      return salary.min > 0 && salary.max >= salary.min
+    }
     case "matches":
       return true
   }

@@ -67,6 +67,7 @@ export function IndustriesStep() {
       </section>
 
       <StepFooter
+        secondary="later"
         hint="About 2 minutes · You can edit these later"
         nextHref="/onboarding/companies"
         canContinue={picked.length > 0}

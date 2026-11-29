@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { BriefcaseBusiness, Building2, CircleCheck, DollarSign, Target, type LucideIcon } from "lucide-react"
+import { BriefcaseBusiness, Building2, CircleCheck, DollarSign, Target, UserRound, type LucideIcon } from "lucide-react"
 
 import { useOnboarding } from "@/components/onboarding/onboarding-provider"
 import { PursuitLogo } from "@/components/pursuit-logo"
@@ -11,6 +11,7 @@ import { furthestAllowedStep, onboardingSteps, type OnboardingStepId } from "@/l
 import { cn } from "@/lib/utils"
 
 const stepIcons: Record<OnboardingStepId, LucideIcon> = {
+  role: UserRound,
   industries: Target,
   companies: Building2,
   salary: DollarSign,
@@ -20,7 +21,8 @@ const stepIcons: Record<OnboardingStepId, LucideIcon> = {
 export function OnboardingSidebar() {
   const { answers, currentStepIndex } = useOnboarding()
   const allowed = furthestAllowedStep(answers)
-  const completed = currentStepIndex
+  // Steps before the current one are done; on the welcome screen (-1) none are
+  const completed = Math.max(0, currentStepIndex)
 
   return (
     <aside className="sticky top-0 hidden h-screen w-[280px] shrink-0 flex-col border-r border-border bg-card px-6 py-8 lg:flex">
@@ -98,7 +100,7 @@ export function OnboardingMobileHeader() {
       </Link>
       <Progress
         className="max-w-32"
-        value={(currentStepIndex / onboardingSteps.length) * 100}
+        value={(Math.max(0, currentStepIndex) / onboardingSteps.length) * 100}
         aria-label="Onboarding progress"
       />
     </div>

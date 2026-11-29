@@ -12,34 +12,40 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Slider } from "@/components/ui/slider"
 import {
+  effectiveSalary,
   formatSalary,
   industryLabel,
   joinLabels,
-  marketMedian,
-  salaryBounds,
-  salaryHistogram,
-  suggestedSalary,
+  salaryMarket,
   type SalaryRange,
 } from "@/lib/onboarding"
 import { cn } from "@/lib/utils"
 
 type Period = "year" | "month"
 const periodLabels: Record<Period, string> = { year: "USD · Per year", month: "USD · Per month" }
-const axisTicks = [90_000, 120_000, 150_000, 180_000, 210_000]
 
 export function SalaryStep() {
   const { answers, update } = useOnboarding()
-  const { salary } = answers
+  const { role } = answers
+  const salary = effectiveSalary(answers)
+  const market = salaryMarket(role.level)
+  const { bounds, histogram, median: marketMedian } = market
+  const axisTicks = [0, 1, 2, 3, 4].map((index) => bounds.min + ((bounds.max - bounds.min) / 4) * index)
   // Always stored per year; per month only changes how numbers are shown and typed
   const [period, setPeriod] = useState<Period>("year")
   const toDisplay = (yearly: number) => (period === "month" ? Math.round(yearly / 12) : yearly)
   const fromDisplay = (value: number) => (period === "month" ? value * 12 : value)
 
   const setSalary = (patch: Partial<SalaryRange>) => update({ salary: { ...salary, ...patch } })
-  const isSuggested = salary.min === suggestedSalary.min && salary.max === suggestedSalary.max
-  const span = salaryBounds.max - salaryBounds.min
-  const percentOf = (value: number) => ((Math.min(Math.max(value, salaryBounds.min), salaryBounds.max) - salaryBounds.min) / span) * 100
+  const isSuggested = salary.min === market.suggested.min && salary.max === market.suggested.max
+  const span = bounds.max - bounds.min
+  const percentOf = (value: number) => ((Math.min(Math.max(value, bounds.min), bounds.max) - bounds.min) / span) * 100
   const industriesText = joinLabels(answers.industries.map((id) => industryLabel(id).toLowerCase()))
+  const years = role.yearsExperience !== null ? `, ${role.yearsExperience} ${role.yearsExperience === 1 ? "yr" : "yrs"}` : ""
+  const basis =
+    role.direction === "change" && role.targetRole.trim()
+      ? `Based on ${role.targetRole.trim()} roles for someone moving over from ${role.title.trim() || "design"}${years}`
+      : `Based on your role (${role.title.trim()}${years})`
 
   return (
     <>
@@ -53,7 +59,7 @@ export function SalaryStep() {
           <div>
             <h2 className="text-xl font-semibold tracking-tight">Your target range</h2>
             <p className="mt-1 text-muted-foreground">
-              Based on product design roles in {industriesText || "your industries"}, remote US.
+              {basis} in {industriesText || "your industries"}, remote US.
             </p>
           </div>
           <Select value={period} onValueChange={(value) => value && setPeriod(value as Period)}>
@@ -88,7 +94,7 @@ export function SalaryStep() {
         <div>
           {/* Decorative: the same information is in the numbers and inputs */}
           <div aria-hidden="true" className="relative mt-6 flex h-28 items-end gap-1">
-            {salaryHistogram.map((bucket) => {
+            {histogram.map((bucket) => {
               const inRange = bucket.bucketStart >= salary.min && bucket.bucketStart < salary.max
               return (
                 <div
@@ -110,13 +116,13 @@ export function SalaryStep() {
 
           <Slider
             className="mt-3"
-            min={salaryBounds.min}
-            max={salaryBounds.max}
-            step={salaryBounds.step}
+            min={bounds.min}
+            max={bounds.max}
+            step={bounds.step}
             minStepsBetweenValues={1}
             value={[
-              Math.min(Math.max(salary.min, salaryBounds.min), salaryBounds.max),
-              Math.min(Math.max(salary.max, salaryBounds.min), salaryBounds.max),
+              Math.min(Math.max(salary.min, bounds.min), bounds.max),
+              Math.min(Math.max(salary.max, bounds.min), bounds.max),
             ]}
             onValueChange={(value) => {
               const [min, max] = value as number[]

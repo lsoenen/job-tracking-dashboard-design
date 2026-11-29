@@ -70,7 +70,7 @@ export function CompaniesStep() {
 
         <SelectionSummary label="Your shortlist" items={shortlist} />
         <p className="text-sm text-muted-foreground">
-          Don&apos;t see your dream company? You can add more later from your dashboard.
+          Don&apos;t see your dream company? Search for it above, or add more later from your dashboard.
         </p>
       </section>
 

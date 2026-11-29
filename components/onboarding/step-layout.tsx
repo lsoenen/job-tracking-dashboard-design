@@ -7,7 +7,6 @@ import { ArrowRight, LoaderCircle } from "lucide-react"
 import { useOnboarding } from "@/components/onboarding/onboarding-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
-import { Separator } from "@/components/ui/separator"
 import { onboardingSteps } from "@/lib/onboarding"
 import { cn } from "@/lib/utils"
 
@@ -54,6 +53,7 @@ export function SelectionSummary({ label, items }: { label: string; items: strin
 
 export function StepFooter({
   hint,
+  secondary = "back",
   nextLabel = "Continue",
   nextHref,
   onNext,
@@ -61,6 +61,8 @@ export function StepFooter({
   pending = false,
 }: {
   hint: ReactNode
+  /** The quiet button on the left */
+  secondary?: "back" | "later" | "none"
   nextLabel?: string
   /** Where Continue goes; or pass `onNext` for a final action */
   nextHref?: string
@@ -73,13 +75,13 @@ export function StepFooter({
 
   return (
     <footer className="mt-auto pt-10">
-      <Separator />
-      <div className="flex flex-col-reverse gap-4 pt-6 sm:flex-row sm:items-center">
-        {previous ? (
+      <div className="flex flex-col-reverse gap-4 sm:flex-row sm:items-center">
+        {secondary === "back" && previous && (
           <Link href={previous.href} className={buttonVariants({ variant: "ghost", size: "lg", className: "px-4" })}>
             Back
           </Link>
-        ) : (
+        )}
+        {secondary === "later" && (
           // Answers are kept in this browser, so the user can come back and pick up here
           <Link href="/" className={buttonVariants({ variant: "ghost", size: "lg", className: "px-4" })}>
             Save and finish later
