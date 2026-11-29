@@ -1,10 +1,11 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Info, SlidersHorizontal } from "lucide-react"
 import { toast } from "sonner"
 
 import { useApplications } from "@/components/applications-provider"
+import { useCanvasCount } from "@/components/canvas-count-provider"
 import { DashboardSidebar } from "@/components/dashboard-sidebar"
 import { JobPreferencesSheet } from "@/components/job-preferences-sheet"
 import { JobMatchCard } from "@/components/onboarding/job-match-card"
@@ -61,6 +62,12 @@ export function CanvasMatches({
   const [error, setError] = useState<string | null>(loadFailed ? "We couldn't load jobs right now. Refresh the page to try again." : null)
   const [editing, setEditing] = useState(false)
   const [savingId, setSavingId] = useState<string | null>(null)
+  const { setCount } = useCanvasCount()
+
+  // Keep the sidebar badge in step with what this page shows
+  useEffect(() => {
+    if (!loadFailed) setCount(result ? result.matches.length : null)
+  }, [result, loadFailed, setCount])
 
   function isTracked(job: JobMatch) {
     return applications.some(

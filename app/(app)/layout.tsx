@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation"
 
 import { ApplicationsProvider } from "@/components/applications-provider"
+import { CanvasCountProvider } from "@/components/canvas-count-provider"
 import { JobProfileProvider } from "@/components/job-profile-provider"
 import { loadUserData } from "@/lib/data"
 import { createClient } from "@/lib/supabase/server"
@@ -27,7 +28,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         initialProfile={data.profile}
         initialAvatar={data.avatar}
       >
-        {children}
+        <CanvasCountProvider>{children}</CanvasCountProvider>
       </JobProfileProvider>
     </ApplicationsProvider>
   )

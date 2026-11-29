@@ -1,6 +1,6 @@
 "use server"
 
-import { canvasLimit, preferencesSchema, preferencesToStored } from "@/lib/job-preferences"
+import { canvasLimit, preferencesFromProfile, preferencesSchema, preferencesToStored } from "@/lib/job-preferences"
 import { getJobMatches, type MatchProfile } from "@/lib/jobs/matching"
 import { findCompany, type JobMatchResult } from "@/lib/onboarding"
 import { createClient } from "@/lib/supabase/server"
@@ -37,5 +37,29 @@ export async function saveCanvasPreferences(
   } catch (matchError) {
     console.error("Canvas matching failed:", matchError instanceof Error ? matchError.message : matchError)
     return { preferences, error: "Your preferences were saved, but we couldn't load jobs right now. Refresh to try again." }
+  }
+}
+
+/** How many jobs Canvas shows for the signed-in user's saved preferences (for the sidebar badge) */
+export async function countCanvasMatches(): Promise<number | null> {
+  const supabase = await createClient()
+  const { data: claimsData } = await supabase.auth.getClaims()
+  const userId = claimsData?.claims?.sub
+  if (!userId) return null
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("headline, years_experience, job_preferences")
+    .eq("id", userId)
+    .maybeSingle()
+  const preferences = profile ? preferencesFromProfile(profile) : null
+  if (!preferences) return null
+
+  try {
+    const { matches } = await getJobMatches(supabase, preferences, { useClaude: false, limit: canvasLimit })
+    return matches.length
+  } catch (error) {
+    console.error("Counting Canvas matches failed:", error instanceof Error ? error.message : error)
+    return null
   }
 }

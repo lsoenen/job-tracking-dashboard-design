@@ -7,6 +7,8 @@ import { BriefcaseBusiness, ChartNoAxesCombined, LayoutGrid, MessageSquareText, 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { useApplications } from "@/components/applications-provider"
+import { useCanvasCount } from "@/components/canvas-count-provider"
+import { canvasLimit } from "@/lib/job-preferences"
 import { useJobProfile } from "@/components/job-profile-provider"
 import { isInterviewStatus } from "@/lib/applications"
 import { profileInitials } from "@/lib/job-profile"
@@ -48,6 +50,9 @@ export function DashboardSidebar({ activePage }: { activePage: DashboardPage }) 
   const displayName = profile.fullName.trim() || email
   const interviewCount = applications.filter((application) => isInterviewStatus(application.status)).length.toString()
   const applicationCount = applications.length.toString()
+  const { count: canvasMatches } = useCanvasCount()
+  // Canvas lists at most canvasLimit jobs, so a full page means there may be more
+  const canvasCount = canvasMatches === null ? undefined : canvasMatches >= canvasLimit ? `${canvasLimit}+` : canvasMatches.toString()
 
   return (
     <aside
@@ -87,7 +92,9 @@ export function DashboardSidebar({ activePage }: { activePage: DashboardPage }) 
                 ? interviewCount
                 : item.id === "applications"
                   ? applicationCount
-                  : item.count
+                  : item.id === "canvas"
+                    ? canvasCount
+                    : item.count
             const itemLabelClassName = collapsed
               ? "hidden"
               : "hidden min-w-0 overflow-hidden text-ellipsis whitespace-nowrap transition-[max-width,opacity] duration-200 md:inline-block md:max-w-[9rem] md:opacity-100"
