@@ -193,7 +193,7 @@ export function MatchesInbox({
                 Matches
               </h1>
               <p className="mt-2 text-sm text-muted-foreground">
-                New roles from company career pages that fit what you&apos;re looking for. Save the ones you want to your tracker and
+                New roles from company career pages that fit what you&apos;re looking for. Add the ones you want to your tracker and
                 set aside the rest.
               </p>
             </div>
