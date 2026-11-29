@@ -11,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea"
 
 const sourceLabels = {
   imported: "Imported posting",
-  canvas: "From Canvas",
+  canvas: "From your matches",
   notes: "From your notes",
 } as const
 

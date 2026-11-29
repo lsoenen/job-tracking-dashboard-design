@@ -1,4 +1,4 @@
-import { Check, ExternalLink, Heart, TriangleAlert } from "lucide-react"
+import { Bookmark, Check, ExternalLink, Heart, TriangleAlert, X } from "lucide-react"
 
 import { CompanyLogo } from "@/components/onboarding/company-logo"
 import { Badge } from "@/components/ui/badge"
@@ -9,18 +9,26 @@ import { cn } from "@/lib/utils"
 /** One job match: who, where, pay (when the posting states it), why it fits, and a heart to save it */
 export function JobMatchCard({
   job,
-  saved,
+  saved = false,
   onToggleSave,
+  onSave,
+  onDismiss,
+  busy = false,
   showReasons = false,
   className,
 }: {
   job: JobMatch
-  saved: boolean
-  /** Leave out for a static preview */
+  saved?: boolean
+  /** Heart toggle (onboarding). Leave out for a static preview */
   onToggleSave?: () => void
+  /** Inbox actions (Matches): replace the heart with "Save to tracker" and "Not interested" */
+  onSave?: () => void
+  onDismiss?: () => void
+  busy?: boolean
   showReasons?: boolean
   className?: string
 }) {
+  const inbox = Boolean(onSave || onDismiss)
   const tag = job.isTargetCompany ? "Target company" : job.company.industry ? industryLabel(job.company.industry) : null
 
   return (
@@ -46,18 +54,20 @@ export function JobMatchCard({
             {job.company.name} <span aria-hidden="true">·</span> {job.location}
           </p>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          aria-pressed={saved}
-          aria-label={saved ? `Unsave ${job.title} at ${job.company.name}` : `Save ${job.title} at ${job.company.name}`}
-          onClick={onToggleSave}
-          disabled={!onToggleSave}
-          className="disabled:opacity-100"
-        >
-          <Heart className={cn(saved ? "fill-rose-500 text-rose-500" : "text-foreground")} />
-        </Button>
+        {!inbox && (
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            aria-pressed={saved}
+            aria-label={saved ? `Unsave ${job.title} at ${job.company.name}` : `Save ${job.title} at ${job.company.name}`}
+            onClick={onToggleSave}
+            disabled={!onToggleSave}
+            className="disabled:opacity-100"
+          >
+            <Heart className={cn(saved ? "fill-rose-500 text-rose-500" : "text-foreground")} />
+          </Button>
+        )}
       </div>
 
       {(job.salaryMin !== null && job.salaryMax !== null) || tag ? (
@@ -90,6 +100,30 @@ export function JobMatchCard({
         {job.source}
         {job.postedDaysAgo !== null && <> · {postedLabel(job.postedDaysAgo)}</>}
       </p>
+
+      {inbox && (
+        <div className="flex flex-wrap gap-2 border-t border-border pt-3">
+          {onSave && (
+            <Button type="button" size="sm" onClick={onSave} disabled={busy} aria-label={`Save ${job.title} at ${job.company.name} to your tracker`}>
+              <Bookmark data-icon="inline-start" aria-hidden="true" />
+              Save to tracker
+            </Button>
+          )}
+          {onDismiss && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={onDismiss}
+              disabled={busy}
+              aria-label={`Not interested in ${job.title} at ${job.company.name}`}
+            >
+              <X data-icon="inline-start" aria-hidden="true" />
+              Not interested
+            </Button>
+          )}
+        </div>
+      )}
     </div>
   )
 }

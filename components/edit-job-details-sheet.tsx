@@ -14,6 +14,7 @@ import {
   employmentTypes,
   excitementLabels,
   jobSources,
+  jobSourceLabels,
   salaryPeriods,
   workArrangements,
   type CustomField,
@@ -36,18 +37,21 @@ function Choice<T extends string>({
   id,
   value,
   options,
+  labels,
   onChange,
 }: {
   id: string
   value?: T
   options: readonly T[]
+  /** Display names for options whose stored value differs */
+  labels?: Partial<Record<T, string>>
   onChange: (value: T | undefined) => void
 }) {
   return (
     <select id={id} className={selectClassName} value={value ?? ""} onChange={(event) => onChange((event.target.value || undefined) as T | undefined)}>
       <option value="">Not set</option>
       {options.map((option) => (
-        <option key={option} value={option}>{option}</option>
+        <option key={option} value={option}>{labels?.[option] ?? option}</option>
       ))}
     </select>
   )
@@ -266,7 +270,7 @@ export function EditJobDetailsSheet({
               <div className="grid grid-cols-2 gap-3">
                 <Field>
                   <FieldLabel htmlFor="details-source">Found via</FieldLabel>
-                  <Choice id="details-source" value={draft.source} options={jobSources} onChange={(value) => update("source", value)} />
+                  <Choice id="details-source" value={draft.source} options={jobSources} labels={jobSourceLabels} onChange={(value) => update("source", value)} />
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="details-deadline">Application deadline</FieldLabel>

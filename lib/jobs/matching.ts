@@ -29,6 +29,13 @@ import {
   type SalaryRange,
 } from "@/lib/onboarding"
 
+/** Jobs to leave out: by posting id, or by "company|title" for tracker entries added by hand */
+export type MatchExclusions = { jobIds: Set<string>; roles: Set<string> }
+
+export function roleKey(company: string, title: string) {
+  return `${company.trim().toLowerCase()}|${title.trim().toLowerCase()}`
+}
+
 /** What matching needs from onboarding, with the salary already resolved */
 export type MatchProfile = Pick<OnboardingAnswers, "role" | "industries" | "companies"> & { salary: SalaryRange }
 
@@ -157,7 +164,7 @@ function scoreByRules(candidate: Omit<Candidate, "rules">, profile: MatchProfile
         ? `Your ${profile.role.title.trim()} background carries over to ${profile.role.targetRole.trim()} work`
         : exact
           ? `A ${withoutLevel(profile.role.title)} role, close to what you do today`
-          : `A ${target.label.toLowerCase()} role, close to what you do today`,
+          : `A ${target.label.charAt(0).toLowerCase() + target.label.slice(1)} role, close to what you do today`,
     )
   } else if (shared > 0) {
     score += 10
@@ -228,15 +235,15 @@ function toJobMatch(candidate: Candidate, scored: { score: number; matchReasons:
  * into the `jobs` table. Hard rules filter first; then Claude (or simple rules, if Claude is
  * unavailable) scores what's left. Only strong matches (70+) come back, never padding.
  *
- * Onboarding uses the defaults (Claude, best 8). Canvas lists every strong match by the rules,
+ * Onboarding uses the defaults (Claude, best 8). Matches lists every strong match by the rules,
  * so it stays instant and free on each visit.
  */
 export async function getJobMatches(
   supabase: SupabaseClient,
   profile: MatchProfile,
-  options: { useClaude?: boolean; limit?: number } = {},
+  options: { useClaude?: boolean; limit?: number; exclude?: MatchExclusions } = {},
 ): Promise<JobMatchResult & { usage?: RerankUsage }> {
-  const { useClaude = true, limit = maxShown } = options
+  const { useClaude = true, limit = maxShown, exclude } = options
   const startedAt = Date.now()
   const title = searchTitle(profile)
   const family = classifyTitle(title) ?? familiesForHeadline(title)[0] ?? roleFamilies[0]
@@ -276,6 +283,8 @@ export async function getJobMatches(
   const filtered: Omit<Candidate, "rules" | "salary" | "description">[] = []
 
   for (const row of rows) {
+    // Already in their tracker, or marked "Not interested": not shown again
+    if (exclude && (exclude.jobIds.has(row.id) || exclude.roles.has(roleKey(row.company, row.title)))) continue
     const level = levelFromTitle(row.title)
     if (level === null) {
       // Titles without a level ("Product Designer") suit entry to senior people

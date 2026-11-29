@@ -3,6 +3,10 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
+  async redirects() {
+    // Canvas was renamed Matches
+    return [{ source: "/canvas", destination: "/matches", permanent: false }]
+  },
   async headers() {
     return [
       {

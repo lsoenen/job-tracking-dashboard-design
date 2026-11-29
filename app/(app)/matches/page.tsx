@@ -1,17 +1,18 @@
 import type { Metadata } from "next"
 
-import { CanvasMatches } from "@/components/canvas-matches"
-import { canvasLimit, preferencesFromProfile } from "@/lib/job-preferences"
+import { MatchesInbox } from "@/components/matches-inbox"
+import { matchesLimit, preferencesFromProfile } from "@/lib/job-preferences"
+import { inboxExclusions } from "@/lib/jobs/inbox"
 import { getJobMatches } from "@/lib/jobs/matching"
 import type { JobMatchResult } from "@/lib/onboarding"
 import { createClient } from "@/lib/supabase/server"
 
 export const metadata: Metadata = {
-  title: "Canvas | Pursuit",
+  title: "Matches | Pursuit",
   description: "Open roles from company career pages that fit what you're looking for.",
 }
 
-export default async function CanvasRoute() {
+export default async function MatchesRoute() {
   const supabase = await createClient()
   const { data: claimsData } = await supabase.auth.getClaims()
   const { data: profile, error: profileError } = await supabase
@@ -19,7 +20,7 @@ export default async function CanvasRoute() {
     .select("headline, years_experience, job_preferences")
     .eq("id", claimsData?.claims?.sub ?? "")
     .maybeSingle()
-  if (profileError) console.error("Failed to load preferences for Canvas:", profileError.message)
+  if (profileError) console.error("Failed to load preferences for Matches:", profileError.message)
 
   const preferences = profile ? preferencesFromProfile(profile) : null
 
@@ -28,16 +29,16 @@ export default async function CanvasRoute() {
   if (preferences) {
     try {
       // Rules only: instant and free on every visit (onboarding is where Claude ranks)
-      const { usage: _usage, ...matches } = await getJobMatches(supabase, preferences, { useClaude: false, limit: canvasLimit })
+      const { usage: _usage, ...matches } = await getJobMatches(supabase, preferences, { useClaude: false, limit: matchesLimit, exclude: await inboxExclusions(supabase) })
       result = matches
     } catch (error) {
-      console.error("Canvas matching failed:", error instanceof Error ? error.message : error)
+      console.error("Matching failed:", error instanceof Error ? error.message : error)
       loadFailed = true
     }
   }
 
   return (
-    <CanvasMatches
+    <MatchesInbox
       initialPreferences={preferences}
       initialResult={result}
       loadFailed={loadFailed}

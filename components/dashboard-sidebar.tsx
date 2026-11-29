@@ -2,18 +2,18 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { BriefcaseBusiness, ChartNoAxesCombined, LayoutGrid, MessageSquareText, PanelLeftClose, PanelLeftOpen } from "lucide-react"
+import { BriefcaseBusiness, ChartNoAxesCombined, Inbox, MessageSquareText, PanelLeftClose, PanelLeftOpen } from "lucide-react"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { useApplications } from "@/components/applications-provider"
-import { useCanvasCount } from "@/components/canvas-count-provider"
-import { canvasLimit } from "@/lib/job-preferences"
+import { useMatchesCount } from "@/components/matches-count-provider"
+import { matchesLimit } from "@/lib/job-preferences"
 import { useJobProfile } from "@/components/job-profile-provider"
 import { isInterviewStatus } from "@/lib/applications"
 import { profileInitials } from "@/lib/job-profile"
 
-type DashboardPage = "overview" | "canvas" | "applications" | "interview" | "account"
+type DashboardPage = "overview" | "matches" | "applications" | "interview" | "account"
 
 const navigation: {
   id: DashboardPage
@@ -25,7 +25,7 @@ const navigation: {
 }[] = [
   // In the order of a search: find roles, track them, prepare for interviews
   { id: "overview", label: "Overview", href: "/", icon: ChartNoAxesCombined },
-  { id: "canvas", label: "Canvas", href: "/canvas", icon: LayoutGrid },
+  { id: "matches", label: "Matches", href: "/matches", icon: Inbox },
   { id: "applications", label: "Applications", href: "/applications", icon: BriefcaseBusiness },
   { id: "interview", label: "Interview", href: "/interviews", icon: MessageSquareText },
 ]
@@ -50,9 +50,9 @@ export function DashboardSidebar({ activePage }: { activePage: DashboardPage }) 
   const displayName = profile.fullName.trim() || email
   const interviewCount = applications.filter((application) => isInterviewStatus(application.status)).length.toString()
   const applicationCount = applications.length.toString()
-  const { count: canvasMatches } = useCanvasCount()
-  // Canvas lists at most canvasLimit jobs, so a full page means there may be more
-  const canvasCount = canvasMatches === null ? undefined : canvasMatches >= canvasLimit ? `${canvasLimit}+` : canvasMatches.toString()
+  const { count: matchesTotal } = useMatchesCount()
+  // Matches lists at most matchesLimit jobs, so a full page means there may be more
+  const matchesCount = matchesTotal === null ? undefined : matchesTotal >= matchesLimit ? `${matchesLimit}+` : matchesTotal.toString()
 
   return (
     <aside
@@ -92,8 +92,8 @@ export function DashboardSidebar({ activePage }: { activePage: DashboardPage }) 
                 ? interviewCount
                 : item.id === "applications"
                   ? applicationCount
-                  : item.id === "canvas"
-                    ? canvasCount
+                  : item.id === "matches"
+                    ? matchesCount
                     : item.count
             const itemLabelClassName = collapsed
               ? "hidden"
@@ -113,7 +113,7 @@ export function DashboardSidebar({ activePage }: { activePage: DashboardPage }) 
                 aria-current={active ? "page" : undefined}
                 className={`group relative flex items-center rounded-md px-2 py-2.5 text-sm transition-all duration-200 ${collapsed ? "justify-center gap-1 md:px-0" : "justify-center gap-3 md:justify-start md:px-3"} ${active ? "font-semibold text-primary" : item.comingSoon ? "text-muted-foreground hover:bg-muted/70" : "text-foreground hover:bg-muted/70"}`}
               >
-                <Icon aria-hidden="true" className={`size-[17px] shrink-0 ${active ? "fill-primary text-primary" : ""}`} />
+                <Icon aria-hidden="true" className={`size-[17px] shrink-0 ${active ? (item.id === "matches" ? "text-primary" : "fill-primary text-primary") : ""}`} />
                 <span className={itemLabelClassName}>{item.label}</span>
                 {item.comingSoon && !collapsed && (
                   <span className="ml-auto hidden rounded-full border border-border px-1.5 py-px text-[10px] font-medium text-muted-foreground md:inline">

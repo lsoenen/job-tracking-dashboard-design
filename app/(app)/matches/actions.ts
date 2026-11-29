@@ -1,12 +1,13 @@
 "use server"
 
-import { canvasLimit, preferencesFromProfile, preferencesSchema, preferencesToStored } from "@/lib/job-preferences"
+import { matchesLimit, preferencesFromProfile, preferencesSchema, preferencesToStored } from "@/lib/job-preferences"
+import { inboxExclusions } from "@/lib/jobs/inbox"
 import { getJobMatches, type MatchProfile } from "@/lib/jobs/matching"
 import { findCompany, type JobMatchResult } from "@/lib/onboarding"
 import { createClient } from "@/lib/supabase/server"
 
-/** Saves edited preferences from Canvas and returns the jobs that now match */
-export async function saveCanvasPreferences(
+/** Saves edited preferences from Matches and returns the jobs that now match */
+export async function saveMatchPreferences(
   input: unknown,
 ): Promise<{ preferences?: MatchProfile; result?: JobMatchResult; error?: string }> {
   const parsed = preferencesSchema.safeParse(input)
@@ -27,21 +28,21 @@ export async function saveCanvasPreferences(
     })
     .eq("id", userId)
   if (error) {
-    console.error("Saving Canvas preferences failed:", error.message)
+    console.error("Saving match preferences failed:", error.message)
     return { error: "We couldn't save your preferences. Please try again." }
   }
 
   try {
-    const { usage: _usage, ...result } = await getJobMatches(supabase, preferences, { useClaude: false, limit: canvasLimit })
+    const { usage: _usage, ...result } = await getJobMatches(supabase, preferences, { useClaude: false, limit: matchesLimit, exclude: await inboxExclusions(supabase) })
     return { preferences, result }
   } catch (matchError) {
-    console.error("Canvas matching failed:", matchError instanceof Error ? matchError.message : matchError)
+    console.error("Matching failed:", matchError instanceof Error ? matchError.message : matchError)
     return { preferences, error: "Your preferences were saved, but we couldn't load jobs right now. Refresh to try again." }
   }
 }
 
-/** How many jobs Canvas shows for the signed-in user's saved preferences (for the sidebar badge) */
-export async function countCanvasMatches(): Promise<number | null> {
+/** How many jobs Matches shows for the signed-in user's saved preferences (for the sidebar badge) */
+export async function countInboxMatches(): Promise<number | null> {
   const supabase = await createClient()
   const { data: claimsData } = await supabase.auth.getClaims()
   const userId = claimsData?.claims?.sub
@@ -56,10 +57,10 @@ export async function countCanvasMatches(): Promise<number | null> {
   if (!preferences) return null
 
   try {
-    const { matches } = await getJobMatches(supabase, preferences, { useClaude: false, limit: canvasLimit })
+    const { matches } = await getJobMatches(supabase, preferences, { useClaude: false, limit: matchesLimit, exclude: await inboxExclusions(supabase) })
     return matches.length
   } catch (error) {
-    console.error("Counting Canvas matches failed:", error instanceof Error ? error.message : error)
+    console.error("Counting matches failed:", error instanceof Error ? error.message : error)
     return null
   }
 }

@@ -8,6 +8,9 @@ export const companySizes = ["1–50", "51–200", "201–1,000", "1,001–5,000
 export const salaryPeriods = ["year", "hour"] as const
 export const jobSources = ["Canvas", "LinkedIn", "Company website", "Referral", "Recruiter reached out", "Indeed", "Wellfound", "Other"] as const
 
+/** What each source is called on screen. "Canvas" stays the stored value (existing data), shown under the page's new name. */
+export const jobSourceLabels: Partial<Record<(typeof jobSources)[number], string>> = { Canvas: "Pursuit matches" }
+
 export type CustomField = { id: string; label: string; value: string }
 
 export type JobDetails = {

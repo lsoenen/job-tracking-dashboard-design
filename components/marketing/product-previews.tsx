@@ -1,7 +1,7 @@
 // Static, made-up product screens for the landing page. They use the app's own UI
 // components so they look like the real thing, but hold no user data.
 
-import { ArrowRight, BriefcaseBusiness, LayoutGrid, MessagesSquare, Search, Sparkles } from "lucide-react"
+import { ArrowRight, BriefcaseBusiness, Inbox, LayoutGrid, MessagesSquare, Search, Sparkles } from "lucide-react"
 
 import { CompanyLogo } from "@/components/onboarding/company-logo"
 import { JobMatchCard } from "@/components/onboarding/job-match-card"
@@ -104,9 +104,9 @@ export function DashboardPreview() {
           <p className="mb-2 text-xs text-muted-foreground uppercase">Workspace</p>
           {[
             { icon: LayoutGrid, label: "Overview", active: true },
+            { icon: Inbox, label: "Matches", count: "12" },
             { icon: BriefcaseBusiness, label: "Applications", count: "131" },
             { icon: MessagesSquare, label: "Interview", count: "1" },
-            { icon: LayoutGrid, label: "Canvas", count: "Soon" },
           ].map(({ icon: Icon, label, active, count }) => (
             <div key={label} className={cn("flex h-8 items-center gap-2 rounded-lg px-2", active && "bg-accent")}>
               <Icon aria-hidden="true" className="size-4" />

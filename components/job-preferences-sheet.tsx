@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition, type ReactNode } from "react"
 import { Check, LoaderCircle, Save } from "lucide-react"
 
-import { saveCanvasPreferences } from "@/app/(app)/canvas/actions"
+import { saveMatchPreferences } from "@/app/(app)/matches/actions"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -134,7 +134,7 @@ export function JobPreferencesSheet({
     }
     setFormError(null)
     startSaving(async () => {
-      const response = await saveCanvasPreferences(draft)
+      const response = await saveMatchPreferences(draft)
       if (response.preferences) {
         onSaved(response.preferences, response.result ?? null, response.error)
         onOpenChange(false)
@@ -151,7 +151,7 @@ export function JobPreferencesSheet({
       <SheetContent>
         <SheetHeader>
           <SheetTitle>Your job preferences</SheetTitle>
-          <SheetDescription>Canvas shows open roles that fit these. Changes save to your profile.</SheetDescription>
+          <SheetDescription>Matches shows open roles that fit these. Changes save to your profile.</SheetDescription>
         </SheetHeader>
 
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">

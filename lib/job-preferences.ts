@@ -1,4 +1,4 @@
-// What someone is looking for: set in onboarding, editable on Canvas. Stored as
+// What someone is looking for: set in onboarding, editable on Matches. Stored as
 // profiles.job_preferences (plus the profile's headline and years_experience for title and experience).
 
 import { z } from "zod"
@@ -6,8 +6,8 @@ import { z } from "zod"
 import type { MatchProfile } from "@/lib/jobs/matching"
 import { careerLevelIds, industryIds, salaryMarket, workplaceIds } from "@/lib/onboarding"
 
-/** How many strong matches Canvas lists at most */
-export const canvasLimit = 60
+/** How many strong matches Matches lists at most */
+export const matchesLimit = 60
 
 export const roleSchema = z
   .object({
