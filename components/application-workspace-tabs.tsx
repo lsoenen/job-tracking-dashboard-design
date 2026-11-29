@@ -2,7 +2,7 @@
 
 import { type ReactNode } from "react"
 import { useSearchParams } from "next/navigation"
-import { ArrowUpRight, BriefcaseBusiness, CalendarDays, FileText, MessageSquareText, Sparkles, SquareChartGantt, Users } from "lucide-react"
+import { FileText, MessageSquareText, Sparkles, SquareChartGantt, Users } from "lucide-react"
 
 import { ApplicationInterviewPrep } from "@/components/application-interview-prep"
 import { ApplicationNetworking } from "@/components/application-networking"
@@ -10,12 +10,9 @@ import { ApplicationOverview } from "@/components/application-overview"
 import { CoverLetterCard } from "@/components/cover-letter-card"
 import { TailoredResumeCard } from "@/components/tailored-resume-card"
 import { useApplicationMaterials } from "@/components/use-application-materials"
-import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { applicationStatusClassName, safeExternalUrl } from "@/lib/application-helpers"
 import type { Application } from "@/lib/applications"
-import { StatusLabel } from "@/components/status-label"
 
 const linkableTabs = new Set(["overview", "resources", "networking", "interview"])
 
@@ -27,7 +24,6 @@ export function ApplicationWorkspaceTabs({
   header: ReactNode
 }) {
   const { materials, status: materialsStatus, rememberMaterial } = useApplicationMaterials(application.id)
-  const jobPostingUrl = safeExternalUrl(application.sourceUrl)
   // Links like a networking next step can open a specific tab: /applications/:id?tab=networking
   const requestedTab = useSearchParams().get("tab")
   const defaultTab = requestedTab && linkableTabs.has(requestedTab) ? requestedTab : "overview"
@@ -82,44 +78,6 @@ export function ApplicationWorkspaceTabs({
                   onTailored={(resume) => rememberMaterial("resume", resume, resume.generatedAt)}
                 />
               </div>
-
-              <Card className="border-border shadow-none">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2 text-base">
-                    <BriefcaseBusiness aria-hidden="true" className="size-4 text-muted-foreground" />
-                    Role notes
-                  </CardTitle>
-                  <CardDescription>Use the saved details as context for your application materials.</CardDescription>
-                </CardHeader>
-                <CardContent className="flex flex-col gap-5">
-                  <section aria-labelledby="role-notes-heading">
-                    <h3 id="role-notes-heading" className="text-xs font-medium text-muted-foreground">Position overview</h3>
-                    <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed">
-                      {application.description?.trim() || "No role description has been added yet. Add a few notes about the position to make your AI-generated materials more specific."}
-                    </p>
-                  </section>
-                  <div className="grid gap-4 border-t border-border pt-4 sm:grid-cols-2">
-                    <div>
-                      <p className="text-xs font-medium text-muted-foreground">Application stage</p>
-                      <Badge variant="outline" className={`mt-2 rounded-full font-normal ${applicationStatusClassName(application.status)}`}>
-                        <StatusLabel status={application.status} />
-                      </Badge>
-                    </div>
-                    <div>
-                      <p className="text-xs font-medium text-muted-foreground">Follow-up</p>
-                      <p className="mt-2 flex items-center gap-2 text-sm font-medium">
-                        <CalendarDays aria-hidden="true" className="size-4 text-muted-foreground" />
-                        {application.due && application.due !== "—" ? application.due : "No date set"}
-                      </p>
-                    </div>
-                  </div>
-                  {jobPostingUrl && (
-                    <a href={jobPostingUrl} target="_blank" rel="noopener noreferrer" className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline">
-                      Open original job posting <ArrowUpRight aria-hidden="true" className="size-3.5" />
-                    </a>
-                  )}
-                </CardContent>
-              </Card>
             </div>
 
             <Card className="border-primary/15 bg-primary/[0.035] shadow-none">
