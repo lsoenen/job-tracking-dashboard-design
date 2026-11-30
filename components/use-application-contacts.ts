@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 
 import { contactColumns, contactFromRow, type Contact, type ContactRow } from "@/lib/networking"
-import type { PlannedOutreach } from "@/lib/dashboard-metrics"
+import type { PlannedOutreach, RecruiterContact } from "@/lib/dashboard-metrics"
 import { createClient } from "@/lib/supabase/client"
 
 export type ContactDraft = Omit<Contact, "id" | "applicationId">
@@ -21,6 +21,51 @@ function toRow(draft: Partial<ContactDraft>) {
   if (draft.lastContactedOn !== undefined) row.last_contacted_on = draft.lastContactedOn || null
   if (draft.notes !== undefined) row.notes = draft.notes.trim()
   return row
+}
+
+/** Recruiters logged across all applications, for follow-up nudges on the dashboard */
+export function useRecruiterContacts() {
+  const [recruiters, setRecruiters] = useState<RecruiterContact[]>([])
+
+  useEffect(() => {
+    let cancelled = false
+
+    createClient()
+      .from("application_contacts")
+      .select("id, application_id, name, outreach_status")
+      .eq("relationship", "recruiter")
+      .order("created_at", { ascending: true })
+      .then(
+        ({
+          data,
+          error,
+        }: {
+          data: Pick<ContactRow, "id" | "application_id" | "name" | "outreach_status">[] | null
+          error: { message: string } | null
+        }) => {
+          if (cancelled) return
+          if (error) {
+            console.error("Loading recruiters failed:", error.message)
+            return
+          }
+          setRecruiters(
+            (data ?? []).map((row) => ({
+              contactId: row.id,
+              applicationId: row.application_id,
+              name: row.name,
+              // "No response" still counts: they already followed up once
+              contacted: row.outreach_status !== "not-contacted",
+            })),
+          )
+        },
+      )
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  return recruiters
 }
 
 /** Contacts across all applications that haven't been contacted yet but have a reach-out date */

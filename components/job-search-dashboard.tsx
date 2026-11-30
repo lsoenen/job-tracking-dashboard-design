@@ -8,6 +8,7 @@ import {
   ChartNoAxesCombined,
   Clock3,
   Info,
+  MailCheck,
   MessageSquareText,
   Send,
 } from "lucide-react"
@@ -25,7 +26,7 @@ import {
 } from "@/lib/dashboard-metrics"
 import { DashboardSidebar } from "@/components/dashboard-sidebar"
 import { ActiveApplications } from "@/components/active-applications"
-import { usePlannedOutreach } from "@/components/use-application-contacts"
+import { usePlannedOutreach, useRecruiterContacts } from "@/components/use-application-contacts"
 import { ApplicationOutcomes } from "@/components/application-outcomes"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -107,7 +108,8 @@ function MetricCard({ metric }: { metric: DashboardMetric }) {
 function NextSteps() {
   const { applications } = useApplications()
   const outreach = usePlannedOutreach()
-  const { steps, dueSoonCount } = getUpcomingSteps(applications, outreach)
+  const recruiters = useRecruiterContacts()
+  const { steps, dueSoonCount } = getUpcomingSteps(applications, outreach, recruiters)
   const visibleSteps = steps.slice(0, 3)
 
   return (
@@ -152,6 +154,8 @@ function NextSteps() {
                   >
                     {action.kind === "practice" ? (
                       <MessageSquareText data-icon="inline-start" aria-hidden="true" />
+                    ) : action.kind === "follow-up" ? (
+                      <MailCheck data-icon="inline-start" aria-hidden="true" />
                     ) : (
                       <Send data-icon="inline-start" aria-hidden="true" />
                     )}

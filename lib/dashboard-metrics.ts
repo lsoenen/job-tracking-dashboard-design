@@ -73,8 +73,24 @@ export type UpcomingStep = {
   dueLabel: string
   isOverdue: boolean
   /** A quick action shown beside the step, e.g. "Practice" for an upcoming interview */
-  action?: { kind: "practice" | "outreach"; label: string; href: string }
+  action?: { kind: "practice" | "outreach" | "follow-up"; label: string; href: string }
 }
+
+/** A recruiter logged on an application's Networking tab */
+export type RecruiterContact = {
+  contactId: string
+  applicationId: string
+  name: string
+  /** True once the person has reached out (or heard back), so no follow-up nudge is needed */
+  contacted: boolean
+}
+
+/** Suggest checking in this many days after applying without hearing back */
+export const followUpAfterDays = 7
+/** Stop suggesting a follow-up once the application is this old */
+const followUpWindowDays = 21
+/** Keep follow-up nudges from crowding out interviews and other steps */
+const maxFollowUps = 2
 
 /** A networking contact the user plans to reach out to on a given date */
 export type PlannedOutreach = {
@@ -112,6 +128,7 @@ const interviewRoundLabels: Record<NonNullable<Application["interviewStage"]>, s
 export function getUpcomingSteps(
   applications: readonly Application[],
   outreach: readonly PlannedOutreach[] = [],
+  recruiters: readonly RecruiterContact[] = [],
   now = new Date(),
 ) {
   const today = startOfDay(now)
@@ -173,8 +190,38 @@ export function getUpcomingSteps(
     ]
   })
 
+  // Still awaiting a response a week after applying: nudge a check-in with the recruiter
+  const plannedContactIds = new Set(outreach.map((item) => item.contactId))
+  const followUpSteps = applications
+    .flatMap((application) => {
+      if (application.status !== "Applied" || !application.appliedDate) return []
+      const daysSinceApplied = differenceInCalendarDays(today, toDate(application.appliedDate))
+      if (daysSinceApplied < followUpAfterDays || daysSinceApplied > followUpWindowDays) return []
+
+      const appRecruiters = recruiters.filter((recruiter) => recruiter.applicationId === application.id)
+      // Already in touch, or a reach-out is already on the list
+      if (appRecruiters.some((recruiter) => recruiter.contacted || plannedContactIds.has(recruiter.contactId))) return []
+
+      const recruiterName = appRecruiters[0]?.name
+      const href = `/applications/${application.id}?tab=networking`
+      const followUp = step(
+        `follow-up-${application.id}`,
+        application,
+        recruiterName ? `Follow up with ${recruiterName}` : "Follow up with the recruiter",
+        href,
+        format(addDays(toDate(application.appliedDate), followUpAfterDays), "yyyy-MM-dd"),
+        { kind: "follow-up", label: "Follow up", href },
+      )
+      // A nudge, not a missed deadline
+      return [{ ...followUp, dueLabel: `No reply in ${daysSinceApplied} days`, isOverdue: false, daysSinceApplied }]
+    })
+    // Most recent applications first, where a check-in is most likely to help
+    .sort((left, right) => left.daysSinceApplied - right.daysSinceApplied)
+    .slice(0, maxFollowUps)
+    .map(({ daysSinceApplied: _days, ...followUp }) => followUp)
+
   // Soonest first by actual time; a date-only step sorts before a timed one on the same day
-  const steps = [...interviewSteps, ...applicationSteps, ...outreachSteps].sort((left, right) => {
+  const steps = [...interviewSteps, ...applicationSteps, ...outreachSteps, ...followUpSteps].sort((left, right) => {
     if (left.dueDate && right.dueDate) return toDate(left.dueDate).getTime() - toDate(right.dueDate).getTime()
     if (left.dueDate) return -1
     if (right.dueDate) return 1
