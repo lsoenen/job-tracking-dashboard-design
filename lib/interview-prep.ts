@@ -164,3 +164,37 @@ export const interviewPersonas = [
 export function getInterviewPersona(slug: string) {
   return interviewPersonas.find((persona) => persona.slug === slug)
 }
+
+/** Interviewers a candidate can generate a tailored question set for. */
+export const questionInterviewers = [
+  {
+    id: "recruiter",
+    label: "Recruiter",
+    focus:
+      "a recruiter phone screen: the candidate's background story, motivation for this company and role, what they want next, availability, work setup, and expectations. Keep questions conversational and non-technical.",
+  },
+  {
+    id: "hiring-manager",
+    label: "Hiring manager",
+    focus:
+      "the hiring manager who would lead this role: ownership of past work, decision-making and trade-offs, handling ambiguity, prioritization, collaboration, and how the candidate would approach the first months in the role.",
+  },
+  {
+    id: "team-member",
+    label: "Team member",
+    focus:
+      "a peer on the team the candidate would join: hands-on craft and skills for this role, how they work day to day, giving and receiving feedback, handling disagreement, and what they would be like to work with.",
+  },
+  {
+    id: "executive",
+    label: "Executive",
+    focus:
+      "a senior leader or executive: big-picture thinking, business impact, connecting work to company goals, judgment on high-stakes decisions, leadership, and long-term motivation. Keep questions high level.",
+  },
+] as const
+
+export type QuestionInterviewerId = (typeof questionInterviewers)[number]["id"]
+
+export function getQuestionInterviewer(id: unknown) {
+  return questionInterviewers.find((interviewer) => interviewer.id === id)
+}

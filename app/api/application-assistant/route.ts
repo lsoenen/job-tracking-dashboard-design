@@ -1,6 +1,8 @@
 import { generateText } from "ai"
 import { NextResponse } from "next/server"
 
+import { getQuestionInterviewer, questionInterviewers } from "@/lib/interview-prep"
+
 export const maxDuration = 60
 
 type AssistantKind = "cover-letter" | "resume" | "interview-questions"
@@ -88,6 +90,7 @@ export async function POST(request: Request) {
     }
 
     const { kind, fields } = parsed
+    const interviewer = getQuestionInterviewer(payload.interviewer) ?? questionInterviewers[1]
     const context = JSON.stringify({
       company: fields.company,
       role: fields.role,
@@ -105,7 +108,7 @@ export async function POST(request: Request) {
       ? "Write an authentic cover letter of 160–190 words in exactly 3 concise paragraphs. Connect one or two real details from the candidate's supplied background to this role, then close with the candidate's name. Do not repeat the skill list, invent a project or achievement, or make claims about the company's products, culture, or values unless explicitly present in the role description. If role details are sparse, stay general rather than implying company-specific research. Return only the letter text, without a preamble or markdown."
       : kind === "resume"
         ? "Return only a JSON object with string keys summary and skills. Write a concise, role-aligned professional summary and a comma-separated skills list using only the candidate's supplied experience and skills. Keep the summary accurate and do not add metrics, credentials, or accomplishments."
-        : "Return only a JSON object with a questions array containing 6 concise interview prompts. Each item must have a question string, a why string describing what a hiring team may be assessing, and an answerFocus array of 2 or 3 concise strings. Tailor prompts to the role and supplied company context without claiming they are verified questions from past interviews. Do not invent company facts or repeat generic prompts."
+        : `Return only a JSON object with a questions array containing 6 concise interview prompts. The interviewer is ${interviewer.focus} Write the questions this interviewer would commonly ask, phrased the way they would ask them. Each item must have a question string, a why string describing what this interviewer is assessing, and an answerFocus array of 2 or 3 concise strings. Tailor prompts to the role and supplied company context without claiming they are verified questions from past interviews. Do not invent company facts.`
 
     const { text } = await generateText({
       model: "nvidia/nemotron-3.5-lightning-free",

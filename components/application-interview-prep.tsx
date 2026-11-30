@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Textarea } from "@/components/ui/textarea"
 import type { Application } from "@/lib/applications"
+import { getQuestionInterviewer, questionInterviewers, type QuestionInterviewerId } from "@/lib/interview-prep"
 
 type PreparedQuestion = {
   question: string
@@ -18,20 +19,56 @@ type PreparedQuestion = {
   answerFocus: string[]
 }
 
+/** One interviewer's generated questions, plus the progress made on them */
+type QuestionSet = {
+  questions: PreparedQuestion[]
+  selectedIndex: number
+  notes: Record<number, string>
+  practiced: number[]
+}
+
 export function ApplicationInterviewPrep({ application }: { application: Application }) {
   const { profile } = useJobProfile()
-  const [questions, setQuestions] = useState<PreparedQuestion[]>([])
-  const [selectedIndex, setSelectedIndex] = useState(0)
-  const [notes, setNotes] = useState<Record<number, string>>({})
-  const [practiced, setPracticed] = useState<number[]>([])
-  const [isGenerating, setIsGenerating] = useState(false)
+  // Each interviewer keeps its own set, so switching roles never loses work
+  const [sets, setSets] = useState<Partial<Record<QuestionInterviewerId, QuestionSet>>>({})
+  const [interviewerId, setInterviewerId] = useState<QuestionInterviewerId>("hiring-manager")
+  const [generatingId, setGeneratingId] = useState<QuestionInterviewerId | null>(null)
   const [error, setError] = useState("")
 
+  const interviewer = getQuestionInterviewer(interviewerId) ?? questionInterviewers[1]
+  const activeSet = sets[interviewerId]
+  const hasAnySet = Object.keys(sets).length > 0
+  const questions = activeSet?.questions ?? []
+  const selectedIndex = activeSet?.selectedIndex ?? 0
+  const notes = activeSet?.notes ?? {}
+  const practiced = activeSet?.practiced ?? []
+  const isGenerating = generatingId !== null
+  const isGeneratingThis = generatingId === interviewerId
   const selectedQuestion = questions[selectedIndex]
   const isPracticed = practiced.includes(selectedIndex)
 
+  function updateActiveSet(update: (set: QuestionSet) => Partial<QuestionSet>) {
+    setSets((current) => {
+      const set = current[interviewerId]
+      return set ? { ...current, [interviewerId]: { ...set, ...update(set) } } : current
+    })
+  }
+
+  const setSelectedIndex = (index: number) => updateActiveSet(() => ({ selectedIndex: index }))
+  const setNotes = (update: (current: Record<number, string>) => Record<number, string>) =>
+    updateActiveSet((set) => ({ notes: update(set.notes) }))
+  const setPracticed = (update: (current: number[]) => number[]) =>
+    updateActiveSet((set) => ({ practiced: update(set.practiced) }))
+
+  function switchInterviewer(id: QuestionInterviewerId) {
+    setInterviewerId(id)
+    setError("")
+  }
+
   async function generateQuestions() {
-    setIsGenerating(true)
+    // Results land on the role they were requested for, even if the person switches meanwhile
+    const requestedId = interviewerId
+    setGeneratingId(requestedId)
     setError("")
 
     try {
@@ -40,6 +77,7 @@ export function ApplicationInterviewPrep({ application }: { application: Applica
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           kind: "interview-questions",
+          interviewer: requestedId,
           application: {
             company: application.company,
             role: application.role,
@@ -59,14 +97,14 @@ export function ApplicationInterviewPrep({ application }: { application: Applica
         throw new Error(result.error || "Could not create an interview question set.")
       }
 
-      setQuestions(result.questions)
-      setSelectedIndex(0)
-      setNotes({})
-      setPracticed([])
+      setSets((current) => ({
+        ...current,
+        [requestedId]: { questions: result.questions, selectedIndex: 0, notes: {}, practiced: [] },
+      }))
     } catch (generationError) {
       setError(generationError instanceof Error ? generationError.message : "Could not create an interview question set.")
     } finally {
-      setIsGenerating(false)
+      setGeneratingId(null)
     }
   }
 
@@ -80,17 +118,41 @@ export function ApplicationInterviewPrep({ application }: { application: Applica
 
   return (
     <section aria-label="Interview prep" className="flex flex-col gap-5">
-      <div className="flex justify-end">
-        <Button type="button" onClick={generateQuestions} disabled={isGenerating} className="w-full shrink-0 sm:w-auto">
-          {isGenerating ? (
-            <LoaderCircle aria-hidden="true" data-icon="inline-start" className="animate-spin" />
-          ) : questions.length ? (
-            <RotateCw aria-hidden="true" data-icon="inline-start" />
-          ) : (
-            <Sparkles aria-hidden="true" data-icon="inline-start" />
-          )}
-          {isGenerating ? "Building your question set" : questions.length ? "Refresh question set" : "Generate likely questions"}
-        </Button>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-2">
+          <p id="interviewer-picker-label" className="text-xs font-medium text-muted-foreground">
+            {hasAnySet ? "Practice with a different interviewer" : "Who's interviewing you?"}
+          </p>
+          <div role="group" aria-labelledby="interviewer-picker-label" className="flex flex-wrap gap-2">
+            {questionInterviewers.map((option) => {
+              const isSelected = option.id === interviewerId
+              return (
+                <Button
+                  key={option.id}
+                  type="button"
+                  size="sm"
+                  variant={isSelected ? "secondary" : "outline"}
+                  aria-pressed={isSelected}
+                  onClick={() => switchInterviewer(option.id)}
+                >
+                  {generatingId === option.id && <LoaderCircle data-icon="inline-start" aria-hidden="true" className="animate-spin" />}
+                  {option.label}
+                  {sets[option.id] && <span className="sr-only">(questions ready)</span>}
+                </Button>
+              )
+            })}
+          </div>
+        </div>
+        {questions.length > 0 && (
+          <Button type="button" variant="outline" onClick={generateQuestions} disabled={isGenerating} className="w-full shrink-0 sm:w-auto">
+            {isGeneratingThis ? (
+              <LoaderCircle aria-hidden="true" data-icon="inline-start" className="animate-spin" />
+            ) : (
+              <RotateCw aria-hidden="true" data-icon="inline-start" />
+            )}
+            {isGeneratingThis ? "Building your question set" : "Refresh question set"}
+          </Button>
+        )}
       </div>
 
       <div className="flex items-start gap-2 rounded-lg border border-border bg-muted/30 px-4 py-3 text-xs leading-relaxed text-muted-foreground">
@@ -107,7 +169,7 @@ export function ApplicationInterviewPrep({ application }: { application: Applica
           <Card className="border-border shadow-none">
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between gap-3">
-                <CardTitle className="text-base">Your question set</CardTitle>
+                <CardTitle className="text-base">{interviewer.label} questions</CardTitle>
                 <Badge variant="outline">{questions.length} prompts</Badge>
               </div>
               <CardDescription>Select a question to prepare an answer.</CardDescription>
@@ -217,13 +279,17 @@ export function ApplicationInterviewPrep({ application }: { application: Applica
             <span aria-hidden="true" className="flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
               <MessageSquareText className="size-5" />
             </span>
-            <h3 className="mt-4 text-base font-semibold">A smarter practice set starts with this role</h3>
+            <h3 className="mt-4 text-base font-semibold">
+              {hasAnySet ? `Prepare for the ${interviewer.label.toLowerCase()}` : "A smarter practice set starts with this role"}
+            </h3>
             <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
-              Generate likely questions, what each one is testing, and a few answer angles based on the position and the experience in your profile.
+              {hasAnySet
+                ? `Generate the questions a ${interviewer.label.toLowerCase()} would likely ask, what each one is testing, and a few answer angles.`
+                : "Pick who you're meeting, then generate the questions they'd likely ask, what each one is testing, and a few answer angles based on the position and your profile."}
             </p>
             <Button type="button" onClick={generateQuestions} disabled={isGenerating} className="mt-5">
-              {isGenerating ? <LoaderCircle aria-hidden="true" data-icon="inline-start" className="animate-spin" /> : <Sparkles aria-hidden="true" data-icon="inline-start" />}
-              {isGenerating ? "Building your question set" : "Generate my questions"}
+              {isGeneratingThis ? <LoaderCircle aria-hidden="true" data-icon="inline-start" className="animate-spin" /> : <Sparkles aria-hidden="true" data-icon="inline-start" />}
+              {isGeneratingThis ? "Building your question set" : `Generate ${interviewer.label.toLowerCase()} questions`}
             </Button>
           </CardContent>
         </Card>
