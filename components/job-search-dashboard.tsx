@@ -110,7 +110,8 @@ function NextSteps() {
   const outreach = usePlannedOutreach()
   const recruiters = useRecruiterContacts()
   const { steps, dueSoonCount } = getUpcomingSteps(applications, outreach, recruiters)
-  const visibleSteps = steps.slice(0, 3)
+  // About three steps fit before the list scrolls
+  const isScrollable = steps.length > 3
 
   return (
     <Card id="next-steps" className="border-border shadow-none">
@@ -124,13 +125,20 @@ function NextSteps() {
         </div>
       </CardHeader>
       <CardContent>
-        {visibleSteps.length === 0 ? (
+        {steps.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             No next steps yet. Add a next step to an application, or a reach-out date to a contact, to see it here.
           </p>
         ) : (
+          <>
+          <div
+            role={isScrollable ? "region" : undefined}
+            aria-label={isScrollable ? `All ${steps.length} next steps, scrollable` : undefined}
+            tabIndex={isScrollable ? 0 : undefined}
+            className={isScrollable ? "-mx-2 max-h-[15.5rem] overflow-y-auto overscroll-contain rounded-md px-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" : undefined}
+          >
           <ol aria-label="Upcoming job-search tasks" className="flex flex-col divide-y divide-border">
-            {visibleSteps.map(({ key, application, title, href, dueLabel, isOverdue, action }, index) => (
+            {steps.map(({ key, application, title, href, dueLabel, isOverdue, action }, index) => (
               <li key={key} className={`flex gap-3 py-4 first:pt-0 last:pb-0 ${index === 0 ? "-mx-2 rounded-md bg-primary/[0.04] px-2" : ""}`}>
                 <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full border border-border bg-background text-[11px] font-medium text-muted-foreground">
                   {application.initials}
@@ -165,6 +173,13 @@ function NextSteps() {
               </li>
             ))}
           </ol>
+          </div>
+          {isScrollable && (
+            <p className="mt-3 border-t border-border pt-3 text-xs text-muted-foreground">
+              {steps.length} next steps · scroll to see them all
+            </p>
+          )}
+          </>
         )}
         <a href="#applications" className={`${buttonVariants({ variant: "link", size: "sm" })} mt-5 h-auto px-0 text-foreground`}>
           View active applications
