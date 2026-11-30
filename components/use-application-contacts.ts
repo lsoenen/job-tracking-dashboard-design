@@ -34,6 +34,49 @@ function withoutConnection(row: Record<string, unknown>) {
   return rest
 }
 
+/** The latest date the user contacted someone for each application, for "Last activity" */
+export function useContactActivity() {
+  const [activity, setActivity] = useState<ReadonlyMap<string, string>>(new Map())
+
+  useEffect(() => {
+    let cancelled = false
+
+    createClient()
+      .from("application_contacts")
+      .select("application_id, last_contacted_on")
+      // A not-contacted person's date is a planned reach-out, not activity
+      .neq("outreach_status", "not-contacted")
+      .not("last_contacted_on", "is", null)
+      .then(
+        ({
+          data,
+          error,
+        }: {
+          data: Pick<ContactRow, "application_id" | "last_contacted_on">[] | null
+          error: { message: string } | null
+        }) => {
+          if (cancelled) return
+          if (error) {
+            console.error("Loading contact activity failed:", error.message)
+            return
+          }
+          const latest = new Map<string, string>()
+          for (const row of data ?? []) {
+            const current = latest.get(row.application_id)
+            if (row.last_contacted_on && (!current || row.last_contacted_on > current)) latest.set(row.application_id, row.last_contacted_on)
+          }
+          setActivity(latest)
+        },
+      )
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  return activity
+}
+
 /** Recruiters logged across all applications, for follow-up nudges on the dashboard */
 export function useRecruiterContacts() {
   const [recruiters, setRecruiters] = useState<RecruiterContact[]>([])

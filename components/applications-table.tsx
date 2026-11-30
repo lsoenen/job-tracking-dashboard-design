@@ -23,8 +23,65 @@ import { Button } from "@/components/ui/button"
 import { applicationStatusClassName } from "@/lib/application-helpers"
 import { applicationStatuses, statusLabel, type Application, type ApplicationStatus } from "@/lib/applications"
 import { StatusLabel } from "@/components/status-label"
+import { useContactActivity } from "@/components/use-application-contacts"
+import { formatDaysAgo, formatFullDate, getLastActivity, getNextStep } from "@/lib/application-activity"
+import { cn } from "cn"
 
 const trackerViewKey = "applications-tracker-view"
+
+const sortKeys = ["appliedDate", "nextStep", "lastActivity"] as const
+type SortKey = (typeof sortKeys)[number]
+type TableSort = { key: SortKey; direction: "asc" | "desc" }
+
+const sortLabels: Record<SortKey, { name: string; asc: string; desc: string }> = {
+  appliedDate: { name: "applied date", asc: "oldest first", desc: "newest first" },
+  nextStep: { name: "next step due date", asc: "soonest first", desc: "latest first" },
+  lastActivity: { name: "last activity", asc: "least recent first", desc: "most recent first" },
+}
+
+/** A column header that sorts the table */
+function SortableHeader({
+  sortKey,
+  label,
+  sort,
+  onSort,
+  className,
+}: {
+  sortKey: SortKey
+  label: string
+  sort: TableSort | null
+  onSort: (key: SortKey) => void
+  className?: string
+}) {
+  const direction = sort?.key === sortKey ? sort.direction : null
+  const labels = sortLabels[sortKey]
+  // What clicking will do next
+  const nextDirection = direction ? (direction === "desc" ? "asc" : "desc") : sortKey === "nextStep" ? "asc" : "desc"
+
+  return (
+    <th
+      scope="col"
+      aria-sort={direction === "desc" ? "descending" : direction === "asc" ? "ascending" : "none"}
+      className={cn("px-2 py-2 font-medium sm:px-3", className)}
+    >
+      <button
+        type="button"
+        onClick={() => onSort(sortKey)}
+        aria-label={`Sort by ${labels.name}, ${labels[nextDirection]}`}
+        className="flex max-w-full items-center gap-1 rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+      >
+        <span className="truncate">{label}</span>
+        {direction === "desc" ? (
+          <ArrowDown aria-hidden="true" className="size-3 shrink-0" />
+        ) : direction === "asc" ? (
+          <ArrowUp aria-hidden="true" className="size-3 shrink-0" />
+        ) : (
+          <ArrowDownUp aria-hidden="true" className="size-3 shrink-0" />
+        )}
+      </button>
+    </th>
+  )
+}
 
 export function ApplicationsTable() {
   const [query, setQuery] = useState("")
@@ -38,8 +95,9 @@ export function ApplicationsTable() {
   const [importOpen, setImportOpen] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
-  const [appliedDateSort, setAppliedDateSort] = useState<"asc" | "desc" | null>(null)
+  const [sort, setSort] = useState<TableSort | null>(null)
   const [viewRestored, setViewRestored] = useState(false)
+  const contactActivity = useContactActivity()
 
   // Remember search, filters and sort on this device
   useEffect(() => {
@@ -60,8 +118,15 @@ export function ApplicationsTable() {
               : [],
           })
         }
-        if (saved.appliedDateSort === "asc" || saved.appliedDateSort === "desc") {
-          setAppliedDateSort(saved.appliedDateSort)
+        if (
+          saved.sort &&
+          sortKeys.includes(saved.sort.key) &&
+          (saved.sort.direction === "asc" || saved.sort.direction === "desc")
+        ) {
+          setSort({ key: saved.sort.key, direction: saved.sort.direction })
+        } else if (saved.appliedDateSort === "asc" || saved.appliedDateSort === "desc") {
+          // Views saved before more columns were sortable
+          setSort({ key: "appliedDate", direction: saved.appliedDateSort })
         }
       }
     } catch {}
@@ -71,9 +136,9 @@ export function ApplicationsTable() {
   useEffect(() => {
     if (!viewRestored) return
     try {
-      window.localStorage.setItem(trackerViewKey, JSON.stringify({ query, filters, appliedDateSort }))
+      window.localStorage.setItem(trackerViewKey, JSON.stringify({ query, filters, sort }))
     } catch {}
-  }, [viewRestored, query, filters, appliedDateSort])
+  }, [viewRestored, query, filters, sort])
 
   const {
     applications: applicationRows,
@@ -104,7 +169,22 @@ export function ApplicationsTable() {
       action: { label: "Record how far", onClick: () => setEditingId(applicationId) },
     })
   }
+  const lastActivity = useMemo(
+    () => getLastActivity(applicationRows, statusEvents, contactActivity),
+    [applicationRows, statusEvents, contactActivity],
+  )
   const selectedApplication = applicationRows.find((application) => application.id === selectedId)
+  // The preview panel takes half the width, so the extra columns only show without it
+  const showDetailColumns = !selectedApplication
+
+  function toggleSort(key: SortKey) {
+    setSort((current) =>
+      current?.key === key
+        ? { key, direction: current.direction === "desc" ? "asc" : "desc" }
+        // Due dates read best soonest first; the other dates newest first
+        : { key, direction: key === "nextStep" ? "asc" : "desc" },
+    )
+  }
   const editingApplication = applicationRows.find((application) => application.id === editingId) ?? null
   const deletingApplication = applicationRows.find((application) => application.id === deletingId) ?? null
   const filteredApplications = useMemo(() => {
@@ -142,19 +222,29 @@ export function ApplicationsTable() {
       )
     })
 
-    if (!appliedDateSort) return filteredRows
+    if (!sort) return filteredRows
+
+    const sortValue = (application: Application) => {
+      const value =
+        sort.key === "appliedDate"
+          ? application.appliedDate
+          : sort.key === "nextStep"
+            ? getNextStep(application) ? application.dueDate : undefined
+            : lastActivity.get(application.id)
+      return value ? new Date(value.length === 10 ? `${value}T12:00:00` : value).getTime() : null
+    }
 
     return [...filteredRows].sort((left, right) => {
-      const leftDate = left.appliedDate ?? ""
-      const rightDate = right.appliedDate ?? ""
+      const leftValue = sortValue(left)
+      const rightValue = sortValue(right)
 
-      if (!leftDate) return rightDate ? 1 : 0
-      if (!rightDate) return -1
+      // Rows without a date always go last
+      if (leftValue === null) return rightValue === null ? 0 : 1
+      if (rightValue === null) return -1
 
-      const dateOrder = leftDate.localeCompare(rightDate)
-      return appliedDateSort === "asc" ? dateOrder : -dateOrder
+      return sort.direction === "asc" ? leftValue - rightValue : rightValue - leftValue
     })
-  }, [applicationRows, query, filters, appliedDateSort])
+  }, [applicationRows, query, filters, sort, lastActivity])
   const hasActiveFilters = Boolean(
     query.trim() ||
     filters.stage.length > 0 ||
@@ -207,34 +297,26 @@ export function ApplicationsTable() {
             <div>
               <table className="w-full table-fixed text-left text-sm">
                 <caption className="sr-only">
-                  Job applications with their company, role, applied date, and stage. Open an application to see its next step and due date.
+                  Job applications with their company, role, applied date, stage, next step, and last activity.
                 </caption>
                 <thead className="bg-muted/50 text-xs text-muted-foreground">
                   <tr className="border-b border-border">
-                    <th scope="col" className="w-[26%] truncate px-2 py-2 font-medium sm:px-3">Company</th>
-                    <th scope="col" className="w-[36%] truncate px-2 py-2 font-medium sm:px-3">Role</th>
-                    <th
-                      scope="col"
-                      aria-sort={appliedDateSort === "desc" ? "descending" : appliedDateSort === "asc" ? "ascending" : "none"}
-                      className="w-[17%] px-2 py-2 font-medium sm:px-3"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setAppliedDateSort((current) => current === "desc" ? "asc" : "desc")}
-                        aria-label={`Sort by applied date, ${appliedDateSort === "desc" ? "oldest first" : "newest first"}`}
-                        className="flex max-w-full items-center gap-1 rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                      >
-                        <span className="truncate">Applied date</span>
-                        {appliedDateSort === "desc" ? (
-                          <ArrowDown aria-hidden="true" className="size-3 shrink-0" />
-                        ) : appliedDateSort === "asc" ? (
-                          <ArrowUp aria-hidden="true" className="size-3 shrink-0" />
-                        ) : (
-                          <ArrowDownUp aria-hidden="true" className="size-3 shrink-0" />
-                        )}
-                      </button>
-                    </th>
-                    <th scope="col" className="w-[21%] truncate px-2 py-2 font-medium sm:px-3">Stage</th>
+                    <th scope="col" className={cn("w-[26%] truncate px-2 py-2 font-medium sm:px-3", showDetailColumns && "xl:w-[17%]")}>Company</th>
+                    <th scope="col" className={cn("w-[36%] truncate px-2 py-2 font-medium sm:px-3", showDetailColumns && "xl:w-[22%]")}>Role</th>
+                    <SortableHeader
+                      sortKey="appliedDate"
+                      label="Applied date"
+                      sort={sort}
+                      onSort={toggleSort}
+                      className={cn("w-[17%]", showDetailColumns && "xl:w-[13%]")}
+                    />
+                    <th scope="col" className={cn("w-[21%] truncate px-2 py-2 font-medium sm:px-3", showDetailColumns && "xl:w-[15%]")}>Stage</th>
+                    {showDetailColumns && (
+                      <>
+                        <SortableHeader sortKey="nextStep" label="Next step" sort={sort} onSort={toggleSort} className="hidden xl:table-cell xl:w-[21%]" />
+                        <SortableHeader sortKey="lastActivity" label="Last activity" sort={sort} onSort={toggleSort} className="hidden xl:table-cell xl:w-[12%]" />
+                      </>
+                    )}
                     <th scope="col" className="w-10 px-1 py-2"><span className="sr-only">Actions</span></th>
                   </tr>
                   <tr className="border-b border-border">
@@ -330,6 +412,12 @@ export function ApplicationsTable() {
                         </PopoverContent>
                       </Popover>
                     </th>
+                    {showDetailColumns && (
+                      <>
+                        <th scope="col" className="hidden px-2 py-2 xl:table-cell"><span className="sr-only">No filter for next step</span></th>
+                        <th scope="col" className="hidden px-2 py-2 xl:table-cell"><span className="sr-only">No filter for last activity</span></th>
+                      </>
+                    )}
                     <th scope="col" className="px-1 py-2"><span className="sr-only">No filter</span></th>
                   </tr>
                 </thead>
@@ -337,6 +425,8 @@ export function ApplicationsTable() {
                   {filteredApplications.length > 0 ? (
                     filteredApplications.map((application) => {
                       const isSelected = application.id === selectedApplication?.id
+                      const nextStep = getNextStep(application)
+                      const activity = lastActivity.get(application.id)
 
                       return (
                         <tr
@@ -392,6 +482,33 @@ export function ApplicationsTable() {
                           <td className="overflow-hidden px-2 py-2 sm:px-3">
                             <ApplicationStatusControl application={application} onStatusChange={handleStatusChange} />
                           </td>
+                          {showDetailColumns && (
+                            <>
+                              <td className="hidden overflow-hidden px-2 py-2 xl:table-cell sm:px-3">
+                                {nextStep ? (
+                                  <>
+                                    <p title={nextStep.text} className="truncate text-xs text-foreground">{nextStep.text}</p>
+                                    {nextStep.dueLabel && (
+                                      <p className={cn("mt-0.5 truncate text-[11px]", nextStep.isOverdue ? "text-destructive" : "text-muted-foreground")}>
+                                        {nextStep.dueLabel}
+                                      </p>
+                                    )}
+                                  </>
+                                ) : (
+                                  <span className="text-xs text-muted-foreground">—</span>
+                                )}
+                              </td>
+                              <td className="hidden overflow-hidden px-2 py-2 xl:table-cell sm:px-3">
+                                {activity ? (
+                                  <time dateTime={activity} title={formatFullDate(activity)} className="block truncate text-xs text-muted-foreground">
+                                    {formatDaysAgo(activity)}
+                                  </time>
+                                ) : (
+                                  <span className="text-xs text-muted-foreground">—</span>
+                                )}
+                              </td>
+                            </>
+                          )}
                           <td className="px-1 py-1.5 text-right">
                             <DropdownMenu>
                               <DropdownMenuTrigger
@@ -427,7 +544,7 @@ export function ApplicationsTable() {
                     })
                   ) : (
                     <tr>
-                      <td colSpan={5} className="px-3 py-10 text-center text-xs text-muted-foreground">
+                      <td colSpan={showDetailColumns ? 7 : 5} className="px-3 py-10 text-center text-xs text-muted-foreground">
                         <p role="status">
                           {hasActiveFilters ? "No applications match these filters." : "No roles in your tracker yet. Add an application to get started."}
                         </p>
