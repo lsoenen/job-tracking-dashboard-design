@@ -203,7 +203,7 @@ export function ApplicationsPreview() {
           <p className="font-medium">Active applications</p>
           <p className="text-xs text-muted-foreground">Your next moves, ordered by date.</p>
         </div>
-        <span className="flex items-center gap-1 text-xs font-medium">
+        <span className="flex shrink-0 items-center gap-1 text-xs font-medium whitespace-nowrap">
           View all 18 <ArrowRight aria-hidden="true" className="size-3.5" />
         </span>
       </div>
@@ -213,24 +213,24 @@ export function ApplicationsPreview() {
       <table className="w-full text-left text-xs">
         <thead className="bg-muted/60">
           <tr>
-            <th className="rounded-l-md px-3 py-2 font-medium">Company &amp; role</th>
-            <th className="px-3 py-2 font-medium">Stage</th>
+            <th className="rounded-l-md px-2 py-2 font-medium sm:px-3">Company &amp; role</th>
+            <th className="rounded-r-md px-2 py-2 font-medium sm:rounded-r-none sm:px-3">Stage</th>
             <th className="hidden rounded-r-md px-3 py-2 font-medium sm:table-cell">Next step</th>
           </tr>
         </thead>
         <tbody>
           {trackerRows.map((row) => (
             <tr key={row.company} className="border-b border-border last:border-0">
-              <td className="px-3 py-3">
+              <td className="px-2 py-3 sm:px-3">
                 <div className="flex items-center gap-3">
-                  <CompanyLogo company={{ name: row.company, domain: row.domain }} className="size-8 rounded-full after:rounded-full" />
+                  <CompanyLogo company={{ name: row.company, domain: row.domain }} className="hidden size-8 rounded-full after:rounded-full sm:flex" />
                   <div>
                     <p className="font-medium">{row.company}</p>
                     <p className="text-muted-foreground">{row.role}</p>
                   </div>
                 </div>
               </td>
-              <td className="px-3 py-3">
+              <td className="px-2 py-3 sm:px-3">
                 <Badge
                   variant="outline"
                   className={cn(row.stage === "Interviewing" && "border-status-interviewing/40 bg-status-interviewing/10 text-status-interviewing-foreground")}
@@ -525,7 +525,7 @@ export function DraftMessagePreview() {
           <Checkbox checked disabled aria-label="Mark Daniel as contacted when I copy this" className="disabled:opacity-100" />
           Mark Daniel as contacted when I copy this
         </p>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className={buttonVariants({ variant: "ghost", size: "sm" })}>
             <RefreshCw data-icon="inline-start" aria-hidden="true" />
             Rewrite
@@ -600,7 +600,7 @@ export function InterviewPrepPreview() {
 
 export function MatchesPreview() {
   return (
-    <div className="grid gap-3">
+    <div className="grid grid-cols-1 gap-3">
       {exampleMatches.map((job, index) => (
         <JobMatchCard key={job.id} job={job} saved={index > 0} className="shadow-sm" />
       ))}

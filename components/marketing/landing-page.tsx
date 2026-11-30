@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import type { CSSProperties, ReactNode } from "react"
 import Link from "next/link"
 import { ArrowRight, CircleCheck, FileText, MessageSquareText, Users, type LucideIcon } from "lucide-react"
 
@@ -169,22 +169,34 @@ function SignupCapture({ dark = false }: { dark?: boolean }) {
   )
 }
 
+/** Staggers the hero's load-in animation: each step starts 90ms after the last */
+function reveal(step: number) {
+  return { "--reveal-delay": `${100 + step * 90}ms` } as CSSProperties
+}
+
 function Hero() {
   return (
     <section className="bg-gradient-to-b from-card via-card to-accent/60 px-4 pt-20 pb-24 text-center sm:px-6">
-      <Badge variant="outline">Built for product designers</Badge>
-      <h1 className="mx-auto mt-6 max-w-4xl text-5xl font-semibold tracking-tighter text-balance sm:text-7xl">
+      <div className="hero-reveal" style={reveal(0)}>
+        <Badge variant="outline">Built for product designers</Badge>
+      </div>
+      <h1
+        className="hero-reveal mx-auto mt-6 max-w-4xl text-5xl font-semibold tracking-tighter text-balance sm:text-7xl"
+        style={reveal(1)}
+      >
         Apply smarter. Reach the right people. Walk in prepared.
       </h1>
-      <p className="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground">
+      <p className="hero-reveal mx-auto mt-6 max-w-2xl text-lg text-muted-foreground" style={reveal(2)}>
         Pursuit tells you the next step on every application, then helps you take it: a tailored resume and cover letter,
         the right person to message, the note to send, and prep for each interview.
       </p>
-      <div className="mt-8">
+      <div className="hero-reveal mt-8" style={reveal(3)}>
         <SignupCapture />
       </div>
-      <p className="mt-4 text-sm text-muted-foreground">Free forever for tracking. No credit card needed.</p>
-      <div className="mx-auto mt-14 max-w-[1120px]">
+      <p className="hero-reveal mt-4 text-sm text-muted-foreground" style={reveal(4)}>
+        Free forever for tracking. No credit card needed.
+      </p>
+      <div className="hero-reveal hero-reveal-media mx-auto mt-14 max-w-[1120px]" style={reveal(5)}>
         <DashboardPreview />
       </div>
     </section>
@@ -301,8 +313,8 @@ function FeatureRow({
   const isPro = badge.startsWith("Pro")
   return (
     <section className={cn("px-4 py-20 sm:px-6 lg:py-28", highlighted && "bg-primary/[0.04]")}>
-      <div className="mx-auto grid max-w-[1200px] items-center gap-12 lg:grid-cols-2 lg:gap-20">
-        <div className={cn(reverse && "lg:order-2")}>
+      <div className="mx-auto grid max-w-[1200px] grid-cols-1 items-center gap-12 lg:grid-cols-2 lg:gap-20">
+        <div className={cn("min-w-0", reverse && "lg:order-2")}>
           <Badge variant="outline" className={cn(isPro && "border-primary/30 text-primary")}>
             {badge}
           </Badge>
@@ -314,7 +326,7 @@ function FeatureRow({
         </div>
         <div
           className={cn(
-            "rounded-3xl p-6 sm:p-10",
+            "min-w-0 rounded-3xl p-6 sm:p-10",
             highlighted ? "bg-card ring-1 ring-primary/10" : tint === "primary" ? "bg-accent/60" : "bg-background",
             reverse && "lg:order-1",
           )}

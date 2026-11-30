@@ -225,6 +225,36 @@
   }
 }
 
+/* Landing hero: each piece fades up out of a soft blur, staggered by --reveal-delay */
+@keyframes hero-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(var(--reveal-distance, 16px));
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+.hero-reveal {
+  animation: hero-reveal 900ms cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms) both;
+}
+
+/* The product screenshot travels a little further and lands a beat later */
+.hero-reveal-media {
+  --reveal-distance: 40px;
+  animation-duration: 1200ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-reveal {
+    animation: none;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
