@@ -221,12 +221,17 @@ export function getUpcomingSteps(
     .map(({ daysSinceApplied: _days, ...followUp }) => followUp)
 
   // Soonest first by actual time; a date-only step sorts before a timed one on the same day
-  const steps = [...interviewSteps, ...applicationSteps, ...outreachSteps, ...followUpSteps].sort((left, right) => {
+  const byDueDate = (left: UpcomingStep, right: UpcomingStep) => {
     if (left.dueDate && right.dueDate) return toDate(left.dueDate).getTime() - toDate(right.dueDate).getTime()
     if (left.dueDate) return -1
     if (right.dueDate) return 1
     return 0
-  })
+  }
+  // Upcoming interviews always lead, so older overdue tasks and follow-ups can't push them out of view
+  const steps = [
+    ...interviewSteps.sort(byDueDate),
+    ...[...applicationSteps, ...outreachSteps, ...followUpSteps].sort(byDueDate),
+  ]
 
   const dueSoonCount = steps.filter(
     ({ dueDate }) => dueDate && differenceInCalendarDays(toDate(dueDate), today) <= 7,
