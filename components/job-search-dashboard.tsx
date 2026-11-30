@@ -126,7 +126,7 @@ function NextSteps() {
           </p>
         ) : (
           <ol aria-label="Upcoming job-search tasks" className="flex flex-col divide-y divide-border">
-            {visibleSteps.map(({ key, application, title, href, dueLabel, isOverdue }, index) => (
+            {visibleSteps.map(({ key, application, title, href, dueLabel, isOverdue, action }, index) => (
               <li key={key} className={`flex gap-3 py-4 first:pt-0 last:pb-0 ${index === 0 ? "-mx-2 rounded-md bg-primary/[0.04] px-2" : ""}`}>
                 <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full border border-border bg-background text-[11px] font-medium text-muted-foreground">
                   {application.initials}
@@ -142,6 +142,15 @@ function NextSteps() {
                     <span className={isOverdue ? "text-destructive" : undefined}>{dueLabel}</span>
                   </p>
                 </div>
+                {action && (
+                  <Link
+                    href={action.href}
+                    aria-label={`${action.label}: ${title}, ${application.company}`}
+                    className={`${buttonVariants({ variant: "outline", size: "xs" })} shrink-0 self-center`}
+                  >
+                    {action.label}
+                  </Link>
+                )}
               </li>
             ))}
           </ol>
