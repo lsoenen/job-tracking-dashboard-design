@@ -329,7 +329,8 @@ export function JobSearchDashboard() {
             {metrics.map((metric) => <MetricCard key={metric.label} metric={metric} />)}
           </section>
 
-          <section aria-label="Job search progress charts" className="mb-5 grid gap-4 xl:grid-cols-2">
+          {/* Next steps sits beside the pipeline, so what to do next is visible without scrolling */}
+          <section aria-label="Pipeline and next steps" className="mb-5 grid gap-4 xl:grid-cols-2">
             <Card id="insights" className="border-border shadow-none">
               <CardHeader>
                 <h2 className="text-base font-medium tracking-tight">Application pipeline</h2>
@@ -339,7 +340,13 @@ export function JobSearchDashboard() {
                 <ApplicationOutcomes />
               </CardContent>
             </Card>
+            <NextSteps />
+          </section>
 
+          <section aria-label="Active applications and activity" className="grid items-start gap-4 xl:grid-cols-2">
+            <div id="applications">
+              <ActiveApplications />
+            </div>
             <Card className="border-border shadow-none">
               <CardHeader>
                 <h2 className="text-base font-medium tracking-tight">Application activity</h2>
@@ -349,13 +356,6 @@ export function JobSearchDashboard() {
                 <ApplicationActivityChart />
               </CardContent>
             </Card>
-          </section>
-
-          <section aria-label="Active applications and next steps" className="grid items-start gap-4 xl:grid-cols-[1.45fr_0.85fr]">
-            <div id="applications">
-              <ActiveApplications />
-            </div>
-            <NextSteps />
           </section>
 
           <footer className="mt-7 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4 text-xs text-muted-foreground">
