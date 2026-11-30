@@ -23,6 +23,7 @@ import {
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { companyInitials } from "@/lib/data"
+import { avatarTint } from "@/lib/avatar-tint"
 import type { Application } from "@/lib/applications"
 import {
   contactDateForStatus,
@@ -646,7 +647,8 @@ function ContactRow({
     <li className="flex items-start gap-3 border-t border-border py-4 pr-3 pl-4 first:border-t-0">
       <span
         aria-hidden="true"
-        className="grid size-8 shrink-0 place-items-center rounded-full border border-border bg-muted text-[11px] font-medium text-muted-foreground"
+        style={avatarTint(contact.name)}
+        className="grid size-8 shrink-0 place-items-center rounded-full border text-[11px] font-medium"
       >
         {companyInitials(contact.name)}
       </span>

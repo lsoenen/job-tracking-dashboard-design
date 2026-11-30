@@ -15,6 +15,7 @@ import {
 import { DashboardSidebar } from "@/components/dashboard-sidebar"
 import { useApplications } from "@/components/applications-provider"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { avatarTint } from "@/lib/avatar-tint"
 import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -206,7 +207,7 @@ export function InterviewsPage() {
                                   <div className="flex min-w-0 items-center gap-2.5">
                                     <Avatar className="size-8 shrink-0 border border-border bg-muted">
                                       {application.logo && <AvatarImage src={application.logo} alt={`${application.company} logo`} className="object-contain p-1" />}
-                                      <AvatarFallback className="text-[10px] font-medium text-muted-foreground">{application.initials}</AvatarFallback>
+                                      <AvatarFallback style={avatarTint(application.company)} className="text-[10px] font-medium">{application.initials}</AvatarFallback>
                                     </Avatar>
                                     <div className="min-w-0 flex-1">
                                       <h4 className="truncate text-sm font-semibold leading-snug">{application.role}</h4>

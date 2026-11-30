@@ -32,6 +32,7 @@ import { buttonVariants } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { exampleMatches } from "@/lib/onboarding"
+import { avatarTint } from "@/lib/avatar-tint"
 import { cn } from "@/lib/utils"
 
 const pipeline = [
@@ -291,7 +292,7 @@ export function NextStepsPreview() {
         <ul className="flex flex-col">
           {nextSteps.map((step, index) => (
             <li key={step.title} className={cn("flex items-center gap-3 rounded-lg px-2 py-3", index === 0 && "bg-primary/5")}>
-              <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full border border-border bg-card text-[11px] font-medium text-muted-foreground">
+              <span aria-hidden="true" style={avatarTint(step.meta.split(" · ")[0])} className="grid size-7 shrink-0 place-items-center rounded-full border text-[11px] font-medium">
                 {step.initials}
               </span>
               <div className="min-w-0 flex-1">

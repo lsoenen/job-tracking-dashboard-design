@@ -10,6 +10,7 @@ import { ApplicationWorkspaceTabs } from "@/components/application-workspace-tab
 import { DashboardSidebar } from "@/components/dashboard-sidebar"
 import { useApplications } from "@/components/applications-provider"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { avatarTint } from "@/lib/avatar-tint"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { safeExternalUrl } from "@/lib/application-helpers"
 import { parseCompanyListing } from "@/lib/networking"
@@ -40,7 +41,7 @@ export function ApplicationDetailsPage({ applicationId }: { applicationId: strin
                 <header className="flex min-w-0 items-start gap-4 pb-6">
                   <Avatar className="mt-1 size-14 shrink-0 border border-border bg-background">
                     {application.logo && <AvatarImage src={application.logo} alt={`${application.company} logo`} className="object-contain p-1" />}
-                    <AvatarFallback className="bg-muted text-sm font-medium text-muted-foreground">{application.initials}</AvatarFallback>
+                    <AvatarFallback style={avatarTint(application.company)} className="text-sm font-medium">{application.initials}</AvatarFallback>
                   </Avatar>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-muted-foreground">{companyLine}</p>

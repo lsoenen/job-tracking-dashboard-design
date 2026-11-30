@@ -11,6 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { companyInitials } from "@/lib/data"
+import { avatarTint } from "@/lib/avatar-tint"
 import { linkedInPeopleSearchUrl, relationshipLabels, type Contact } from "@/lib/networking"
 import {
   channelLabels,
@@ -174,7 +175,8 @@ export function DraftMessageSheet({
         <SheetHeader className="flex-row items-start gap-3 px-6 pt-6 pb-5">
           <span
             aria-hidden="true"
-            className="grid size-8 shrink-0 place-items-center rounded-full border border-border bg-muted text-[11px] font-medium text-muted-foreground"
+            style={avatarTint(contact.name)}
+            className="grid size-8 shrink-0 place-items-center rounded-full border text-[11px] font-medium"
           >
             {companyInitials(contact.name)}
           </span>

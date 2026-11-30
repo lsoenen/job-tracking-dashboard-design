@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { maximumPhotoSize } from "@/lib/avatar-image"
 import { profileInitials } from "@/lib/job-profile"
+import { avatarTint } from "@/lib/avatar-tint"
 
 const acceptedTypes = ["image/jpeg", "image/png", "image/webp"]
 
@@ -60,7 +61,7 @@ export function ProfilePhotoCard() {
       <CardContent className="flex items-center gap-4">
         <Avatar className="size-16 shrink-0 border border-border">
           {avatarUrl && <AvatarImage src={avatarUrl} alt={`${displayName}'s profile photo`} />}
-          <AvatarFallback className="bg-muted text-base font-medium text-muted-foreground">
+          <AvatarFallback style={avatarTint(displayName)} className="text-base font-medium">
             {profileInitials(displayName) || "?"}
           </AvatarFallback>
         </Avatar>

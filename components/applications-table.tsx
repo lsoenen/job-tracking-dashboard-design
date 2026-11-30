@@ -16,6 +16,7 @@ import { ImportApplicationsDialog } from "@/components/import-applications-dialo
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { useApplications } from "@/components/applications-provider"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { avatarTint } from "@/lib/avatar-tint"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -483,7 +484,7 @@ export function ApplicationsTable() {
                                     className="rounded-full object-contain"
                                   />
                                 )}
-                                <AvatarFallback className="rounded-full bg-muted text-[10px] font-medium text-muted-foreground">
+                                <AvatarFallback style={avatarTint(application.company)} className="rounded-full text-[10px] font-medium">
                                   {application.initials}
                                 </AvatarFallback>
                               </Avatar>

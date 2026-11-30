@@ -5,6 +5,7 @@ import Link from "next/link"
 import { ArrowRight, Search } from "lucide-react"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { avatarTint } from "@/lib/avatar-tint"
 import { useApplications } from "@/components/applications-provider"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card"
@@ -75,7 +76,7 @@ export function ActiveApplications() {
                       alt={`${application.company} logo`}
                       className="rounded-full object-contain"
                     />
-                    <AvatarFallback className="rounded-full bg-muted text-xs font-medium text-muted-foreground">
+                    <AvatarFallback style={avatarTint(application.company)} className="rounded-full text-xs font-medium">
                       {application.initials}
                     </AvatarFallback>
                   </Avatar>

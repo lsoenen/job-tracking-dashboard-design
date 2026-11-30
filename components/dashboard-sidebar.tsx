@@ -12,6 +12,7 @@ import { matchesLimit } from "@/lib/job-preferences"
 import { useJobProfile } from "@/components/job-profile-provider"
 import { isInterviewStatus } from "@/lib/applications"
 import { profileInitials } from "@/lib/job-profile"
+import { avatarTint } from "@/lib/avatar-tint"
 
 type DashboardPage = "overview" | "matches" | "applications" | "interview" | "account"
 
@@ -141,7 +142,7 @@ export function DashboardSidebar({ activePage }: { activePage: DashboardPage }) 
         >
           <Avatar className="size-8 shrink-0 border border-border">
             {avatarUrl && <AvatarImage src={avatarUrl} alt="" />}
-            <AvatarFallback className="bg-muted text-[10px] font-medium text-muted-foreground">
+            <AvatarFallback style={avatarTint(displayName)} className="text-[10px] font-medium">
               {profileInitials(displayName) || "?"}
             </AvatarFallback>
           </Avatar>
