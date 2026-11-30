@@ -58,9 +58,12 @@ export function DraftMessageSheet({
   const [tone, setTone] = useState<OutreachTone>("warm")
   const [message, setMessage] = useState("")
   const [subject, setSubject] = useState("")
-  const [draft, setDraft] = useState<OutreachDraft | null>(null)
+  // The latest generated draft, and the choices it was generated with
+  const [draft, setDraft] = useState<(OutreachDraft & { channel: OutreachChannel; tone: OutreachTone }) | null>(null)
   const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle")
   const [recordSent, setRecordSent] = useState(true)
+  // Skip the AI and type a message from scratch
+  const [isWritingOwn, setIsWritingOwn] = useState(false)
   const requestId = useRef(0)
 
   const generate = useCallback(
@@ -95,7 +98,7 @@ export function DraftMessageSheet({
         const result = (await response.json()) as OutreachDraft & { error?: string }
         if (id !== requestId.current) return
         if (!response.ok || !result.message) throw new Error(result.error || "No draft")
-        setDraft(result)
+        setDraft({ ...result, channel: nextChannel, tone: nextTone })
         setMessage(result.message)
         setSubject(result.subject ?? "")
         setStatus("ready")
@@ -108,17 +111,19 @@ export function DraftMessageSheet({
     [company, contact, description, mode, profile.background, profile.fullName, profile.headline, profile.skills, role],
   )
 
-  // Start fresh each time the panel opens for someone
+  // Start fresh each time the panel opens for someone. Nothing is drafted until they press
+  // Generate, so they can pick how to send it and the tone first.
   useEffect(() => {
     if (!open || !contact) return
-    const nextChannel = defaultChannel(contact, mode)
-    setChannel(nextChannel)
+    requestId.current += 1
+    setChannel(defaultChannel(contact, mode))
     setTone("warm")
     setMessage("")
     setSubject("")
     setDraft(null)
+    setStatus("idle")
+    setIsWritingOwn(false)
     setRecordSent(mode !== "reply")
-    void generate(nextChannel, "warm")
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, contact?.id, mode])
 
@@ -131,15 +136,9 @@ export function DraftMessageSheet({
   const recordLabel =
     mode === "follow-up" ? "Record this follow-up when I copy it" : `Mark ${first} as contacted when I copy this`
 
-  function changeChannel(next: OutreachChannel) {
-    setChannel(next)
-    void generate(next, tone)
-  }
-
-  function changeTone(next: OutreachTone) {
-    setTone(next)
-    void generate(channel, next)
-  }
+  // Choices apply on the next Generate or Rewrite, so edits are never overwritten by surprise
+  const hasMessageArea = draft !== null || isWritingOwn || message.length > 0
+  const choicesChanged = draft !== null && (draft.channel !== channel || draft.tone !== tone)
 
   async function copy(openAfter: boolean) {
     if (!contact) return
@@ -192,21 +191,49 @@ export function DraftMessageSheet({
         <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-5">
           <div className="flex flex-col gap-2">
             <span id="draft-channel-label" className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Send as</span>
-            <ChoiceChips labelId="draft-channel-label" options={outreachChannels} labels={channelLabels} value={channel} onChange={changeChannel} disabled={isLoading} />
+            <ChoiceChips labelId="draft-channel-label" options={outreachChannels} labels={channelLabels} value={channel} onChange={setChannel} disabled={isLoading} />
           </div>
 
           <div className="flex flex-col gap-2">
             <span id="draft-tone-label" className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Tone</span>
-            <ChoiceChips labelId="draft-tone-label" options={outreachTones} labels={toneLabels} value={tone} onChange={changeTone} disabled={isLoading} />
+            <ChoiceChips labelId="draft-tone-label" options={outreachTones} labels={toneLabels} value={tone} onChange={setTone} disabled={isLoading} />
           </div>
 
-          {channel === "email" && (
+          {channel === "email" && hasMessageArea && (
             <div className="flex flex-col gap-2">
               <label htmlFor="draft-subject" className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Subject</label>
               <Input id="draft-subject" value={subject} onChange={(event) => setSubject(event.target.value)} maxLength={160} className="h-10" disabled={isLoading} />
             </div>
           )}
 
+          {!hasMessageArea ? (
+            <div className="flex flex-col gap-2">
+              <span className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Message</span>
+              <div className="flex min-h-48 flex-col items-center justify-center gap-3 rounded-[10px] border-[1.5px] border-dashed border-border px-6 py-8 text-center">
+                {isLoading ? (
+                  <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+                    Drafting a {mode === "follow-up" ? "follow-up" : "message"} for {first}
+                  </p>
+                ) : (
+                  <>
+                    <p className="max-w-xs text-sm text-muted-foreground">
+                      {status === "error"
+                        ? "Couldn't draft a message. Try again, or write your own."
+                        : `Pick how you’ll send it and the tone, then generate a ${mode === "follow-up" ? "follow-up" : "draft"} from your profile and this posting.`}
+                    </p>
+                    <Button type="button" size="lg" onClick={() => void generate(channel, tone)}>
+                      <Sparkles data-icon="inline-start" aria-hidden="true" />
+                      {status === "error" ? "Try again" : mode === "follow-up" ? "Generate follow-up" : "Generate draft"}
+                    </Button>
+                    <Button type="button" variant="link" size="sm" onClick={() => setIsWritingOwn(true)}>
+                      Or write your own
+                    </Button>
+                  </>
+                )}
+              </div>
+            </div>
+          ) : (
           <div className="flex flex-col gap-2">
             <label htmlFor="draft-message" className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Message</label>
             <div
@@ -229,6 +256,8 @@ export function DraftMessageSheet({
                   maxLength={3000}
                   aria-busy={isLoading}
                   aria-describedby="draft-message-meta"
+                  autoFocus={isWritingOwn && !draft}
+                  placeholder={`Hi ${first}, …`}
                   className={cn(
                     "min-h-40 w-full resize-none bg-transparent text-sm leading-[22px] text-foreground outline-none",
                     isLoading && "opacity-50",
@@ -239,10 +268,14 @@ export function DraftMessageSheet({
                 <Sparkles aria-hidden="true" className="size-3.5 shrink-0" />
                 <span className="min-w-0 flex-1">
                   {status === "error"
-                    ? "Couldn't draft a message. Try Rewrite, or write your own."
-                    : draft?.generatedWith === "template"
-                      ? "A starter template. Make it your own before sending."
-                      : "Drafted from your profile and this posting"}
+                    ? "Couldn't draft a message. Try again, or keep writing your own."
+                    : choicesChanged
+                      ? "Press Rewrite to use your new choices."
+                      : !draft
+                        ? "Writing your own. Generate a draft anytime."
+                        : draft.generatedWith === "template"
+                          ? "A starter template. Make it your own before sending."
+                          : "Drafted from your profile and this posting"}
                 </span>
                 {isConnectionNote && (
                   <span className={cn("shrink-0 font-medium tabular-nums", isOverLimit && "text-destructive")}>
@@ -255,6 +288,7 @@ export function DraftMessageSheet({
               <p className="text-xs text-destructive">LinkedIn connection notes are limited to {connectionNoteLimit} characters. Trim it, or send it as a LinkedIn message.</p>
             )}
           </div>
+          )}
 
           {draft && draft.reasons.length > 0 && (
             <div className="flex flex-col gap-2 rounded-[10px] bg-muted/50 px-3.5 py-3">
@@ -279,10 +313,16 @@ export function DraftMessageSheet({
             </label>
           )}
           <div className="flex items-center gap-2">
-            <Button type="button" variant="ghost" size="lg" disabled={isLoading} onClick={() => void generate(channel, tone)}>
-              <RefreshCw data-icon="inline-start" aria-hidden="true" className={isLoading ? "animate-spin" : undefined} />
-              Rewrite
-            </Button>
+            {hasMessageArea && (
+              <Button type="button" variant="ghost" size="lg" disabled={isLoading} onClick={() => void generate(channel, tone)}>
+                {draft ? (
+                  <RefreshCw data-icon="inline-start" aria-hidden="true" className={isLoading ? "animate-spin" : undefined} />
+                ) : (
+                  <Sparkles data-icon="inline-start" aria-hidden="true" />
+                )}
+                {draft ? "Rewrite" : "Generate draft"}
+              </Button>
+            )}
             <span className="flex-1" />
             <Button type="button" variant="outline" size="lg" disabled={!message.trim() || isLoading} onClick={() => void copy(false)}>
               Copy
