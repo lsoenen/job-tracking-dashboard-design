@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { toast } from "sonner"
 import { format, parseISO } from "date-fns"
-import { ArrowDown, ArrowDownUp, ArrowUp, ArrowUpRight, ChevronDown, Ellipsis, FileSpreadsheet, Pencil, Search, Trash2 } from "lucide-react"
+import { ArrowDown, ArrowDownUp, ArrowUp, ArrowUpRight, ChevronDown, Ellipsis, FileSpreadsheet, MapPin, Pencil, Search, Trash2 } from "lucide-react"
 
 import { AddApplicationSheet } from "@/components/add-application-sheet"
 import { AppliedDatePicker } from "@/components/applied-date-picker"
@@ -24,6 +24,10 @@ import { applicationStatusClassName } from "@/lib/application-helpers"
 import { applicationStatuses, statusLabel, type Application, type ApplicationStatus } from "@/lib/applications"
 import { StatusLabel } from "@/components/status-label"
 import { useContactActivity } from "@/components/use-application-contacts"
+import { formatLocation, useApplicationLocations, type WorkArrangement } from "@/components/use-application-locations"
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { workArrangements } from "@/lib/job-details"
+import { parseCompanyListing } from "@/lib/networking"
 import { formatDaysAgo, formatFullDate, getLastActivity, getNextStep } from "@/lib/application-activity"
 import { cn } from "cn"
 
@@ -90,6 +94,7 @@ export function ApplicationsTable() {
     role: "",
     appliedDate: "",
     stage: [] as string[],
+    workplace: "" as WorkArrangement | "",
   })
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [importOpen, setImportOpen] = useState(false)
@@ -116,6 +121,7 @@ export function ApplicationsTable() {
                   (applicationStatuses as readonly unknown[]).includes(stage),
                 )
               : [],
+            workplace: workArrangements.find((item) => item === saved.filters.workplace) ?? "",
           })
         }
         if (
@@ -147,6 +153,7 @@ export function ApplicationsTable() {
     updateApplicationStatus,
     statusEvents,
   } = useApplications()
+  const locations = useApplicationLocations(applicationRows)
 
   function handleStatusChange(applicationId: string, status: ApplicationStatus) {
     const application = applicationRows.find((item) => item.id === applicationId)
@@ -205,6 +212,8 @@ export function ApplicationsTable() {
           application.appliedDate ? format(parseISO(application.appliedDate), "MMM d, yyyy") : "",
           application.nextStep,
           application.due,
+          locations.get(application.id)?.location ?? "",
+          locations.get(application.id)?.workArrangement ?? "",
         ]
           .join(" ")
           .toLowerCase()
@@ -218,7 +227,8 @@ export function ApplicationsTable() {
           application.appliedDate ? format(parseISO(application.appliedDate), "MMM d, yyyy") : "",
           filters.appliedDate,
         ) &&
-        (filters.stage.length === 0 || filters.stage.includes(application.status))
+        (filters.stage.length === 0 || filters.stage.includes(application.status)) &&
+        (!filters.workplace || locations.get(application.id)?.workArrangement === filters.workplace)
       )
     })
 
@@ -244,13 +254,14 @@ export function ApplicationsTable() {
 
       return sort.direction === "asc" ? leftValue - rightValue : rightValue - leftValue
     })
-  }, [applicationRows, query, filters, sort, lastActivity])
+  }, [applicationRows, query, filters, sort, lastActivity, locations])
   const hasActiveFilters = Boolean(
     query.trim() ||
     filters.stage.length > 0 ||
     filters.company ||
     filters.role ||
-    filters.appliedDate,
+    filters.appliedDate ||
+    filters.workplace,
   )
 
   return (
@@ -271,6 +282,25 @@ export function ApplicationsTable() {
                 className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
               />
             </label>
+            <Select
+              value={filters.workplace || "all"}
+              onValueChange={(value) =>
+                setFilters((current) => ({ ...current, workplace: workArrangements.find((item) => item === value) ?? "" }))
+              }
+            >
+              <SelectTrigger size="sm" aria-label="Filter by workplace" className="h-7 w-full text-sm sm:w-[150px]">
+                <MapPin aria-hidden="true" className="size-3.5 text-muted-foreground" />
+                <SelectValue>{(value: string) => (value === "all" ? "Any workplace" : value)}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  <SelectItem value="all">Any workplace</SelectItem>
+                  {workArrangements.map((arrangement) => (
+                    <SelectItem key={arrangement} value={arrangement}>{arrangement}</SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
             <div className="flex gap-2">
               <AddApplicationSheet onAdd={addApplication} />
               <DropdownMenu>
@@ -427,6 +457,8 @@ export function ApplicationsTable() {
                       const isSelected = application.id === selectedApplication?.id
                       const nextStep = getNextStep(application)
                       const activity = lastActivity.get(application.id)
+                      const location = locations.get(application.id)
+                      const locationLabel = location ? formatLocation(location) : ""
 
                       return (
                         <tr
@@ -455,7 +487,16 @@ export function ApplicationsTable() {
                                   {application.initials}
                                 </AvatarFallback>
                               </Avatar>
-                              <span title={application.company} className="block min-w-0 truncate text-xs font-medium text-foreground">{application.company}</span>
+                              <span className="flex min-w-0 flex-col">
+                                <span title={application.company} className="block min-w-0 truncate text-xs font-medium text-foreground">
+                                  {parseCompanyListing(application.company).name}
+                                </span>
+                                {locationLabel && (
+                                  <span title={locationLabel} className="block min-w-0 truncate text-[11px] text-muted-foreground">
+                                    {locationLabel}
+                                  </span>
+                                )}
+                              </span>
                             </button>
                           </td>
                           <td className="overflow-hidden px-2 py-2 sm:px-3">
