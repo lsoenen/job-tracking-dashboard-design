@@ -73,7 +73,7 @@ export type UpcomingStep = {
   dueLabel: string
   isOverdue: boolean
   /** A quick action shown beside the step, e.g. "Practice" for an upcoming interview */
-  action?: { label: string; href: string }
+  action?: { kind: "practice" | "outreach"; label: string; href: string }
 }
 
 /** A networking contact the user plans to reach out to on a given date */
@@ -151,7 +151,7 @@ export function getUpcomingSteps(
         `Reach out to ${item.name}`,
         `/applications/${application.id}?tab=networking`,
         item.reachOutOn,
-        { label: "Draft outreach", href: `/applications/${application.id}?tab=networking` },
+        { kind: "outreach", label: "Draft outreach", href: `/applications/${application.id}?tab=networking` },
       ),
     ]
   })
@@ -168,7 +168,7 @@ export function getUpcomingSteps(
         round,
         `/applications/${application.id}?tab=interview`,
         application.interviewAt,
-        { label: "Practice", href: `/applications/${application.id}?tab=interview` },
+        { kind: "practice", label: "Practice", href: `/applications/${application.id}?tab=interview` },
       ),
     ]
   })

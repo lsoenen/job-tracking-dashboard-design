@@ -8,6 +8,8 @@ import {
   ChartNoAxesCombined,
   Clock3,
   Info,
+  MessageSquareText,
+  Send,
 } from "lucide-react"
 
 import { ApplicationActivityChart } from "@/components/application-activity-chart"
@@ -146,8 +148,13 @@ function NextSteps() {
                   <Link
                     href={action.href}
                     aria-label={`${action.label}: ${title}, ${application.company}`}
-                    className={`${buttonVariants({ variant: "outline", size: "xs" })} shrink-0 self-center`}
+                    className={`${buttonVariants({ variant: "outline", size: "sm" })} shrink-0 self-center shadow-xs`}
                   >
+                    {action.kind === "practice" ? (
+                      <MessageSquareText data-icon="inline-start" aria-hidden="true" />
+                    ) : (
+                      <Send data-icon="inline-start" aria-hidden="true" />
+                    )}
                     {action.label}
                   </Link>
                 )}
