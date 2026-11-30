@@ -127,7 +127,7 @@ const interviewRoundLabels: Record<NonNullable<Application["interviewStage"]>, s
 }
 
 /**
- * Next steps from active applications plus planned networking outreach, soonest due first
+ * Next steps from active applications plus planned networking outreach, in chronological order
  * (undated last).
  */
 export function getUpcomingSteps(
@@ -229,18 +229,22 @@ export function getUpcomingSteps(
     .slice(0, maxFollowUps)
     .map(({ daysSinceApplied: _days, ...followUp }) => followUp)
 
-  // Soonest first by actual time; a date-only step sorts before a timed one on the same day
+  // Follow-up nudges aren't missed deadlines, so they sort as due today rather than above today's tasks
+  const followUpKeys = new Set(followUpSteps.map(({ key }) => key))
+  const sortTime = ({ key, dueDate }: UpcomingStep) => {
+    const time = toDate(dueDate!).getTime()
+    return followUpKeys.has(key) ? Math.max(time, today.getTime()) : time
+  }
+  // One chronological list, soonest first: overdue, then today, then later; undated last.
+  // A date-only step sorts before a timed one on the same day.
   const byDueDate = (left: UpcomingStep, right: UpcomingStep) => {
-    if (left.dueDate && right.dueDate) return toDate(left.dueDate).getTime() - toDate(right.dueDate).getTime()
+    if (left.dueDate && right.dueDate) return sortTime(left) - sortTime(right)
     if (left.dueDate) return -1
     if (right.dueDate) return 1
     return 0
   }
-  // Upcoming interviews always lead, so older overdue tasks and follow-ups can't push them out of view
-  const steps = [
-    ...interviewSteps.sort(byDueDate),
-    ...[...applicationSteps, ...outreachSteps, ...followUpSteps].sort(byDueDate),
-  ]
+  // Follow-ups go last so they trail other steps due at the same time (the sort is stable)
+  const steps = [...interviewSteps, ...applicationSteps, ...outreachSteps, ...followUpSteps].sort(byDueDate)
 
   const dueSoonCount = steps.filter(
     ({ dueDate }) => dueDate && differenceInCalendarDays(toDate(dueDate), today) <= 7,
