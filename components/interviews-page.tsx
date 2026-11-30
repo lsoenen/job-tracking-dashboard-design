@@ -16,7 +16,7 @@ import { DashboardSidebar } from "@/components/dashboard-sidebar"
 import { useApplications } from "@/components/applications-provider"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { buttonVariants } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { interviewStages as interviewStageIds, isInterviewStatus, type Application, type InterviewStage } from "@/lib/applications"
 import {
@@ -95,7 +95,7 @@ export function InterviewsPage() {
 
   function handleCardKeyDown(application: Application, event: KeyboardEvent<HTMLElement>) {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return
-    if (event.target instanceof HTMLElement && event.target.closest("button")) return
+    if (event.target instanceof HTMLElement && event.target.closest("button, a")) return
 
     event.preventDefault()
     const currentIndex = interviewStages.findIndex((stage) => stage.id === getInterviewStage(application))
@@ -222,9 +222,14 @@ export function InterviewsPage() {
                                           {application.due}
                                         </span>
                                       )}
-                                      <Button type="button" variant="outline" size="xs" disabled aria-label="Practice, coming soon">
+                                      <Link
+                                        href={`/applications/${encodeURIComponent(application.id)}?tab=interview`}
+                                        draggable={false}
+                                        aria-label={`Practice interview questions for ${application.role} at ${application.company}`}
+                                        className={buttonVariants({ variant: "outline", size: "xs" })}
+                                      >
                                         Practice
-                                      </Button>
+                                      </Link>
                                     </div>
                                   </div>
                                 </CardContent>
