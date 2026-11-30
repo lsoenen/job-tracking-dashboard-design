@@ -1,8 +1,29 @@
 // Static, made-up product screens for the landing page. They use the app's own UI
 // components so they look like the real thing, but hold no user data.
 
-import { ArrowRight, BriefcaseBusiness, Inbox, LayoutGrid, MessagesSquare, Search, Sparkles } from "lucide-react"
+import {
+  ArrowRight,
+  BriefcaseBusiness,
+  Check,
+  Copy,
+  Download,
+  ExternalLink,
+  FileText,
+  Inbox,
+  LayoutGrid,
+  MailCheck,
+  MessageSquareText,
+  MessagesSquare,
+  Plus,
+  RefreshCw,
+  Search,
+  Send,
+  Sparkles,
+  WandSparkles,
+  X,
+} from "lucide-react"
 
+import { LinkedInIcon } from "@/components/networking/linkedin-icon"
 import { CompanyLogo } from "@/components/onboarding/company-logo"
 import { JobMatchCard } from "@/components/onboarding/job-match-card"
 import { PursuitLogo } from "@/components/pursuit-logo"
@@ -229,76 +250,350 @@ export function ApplicationsPreview() {
   )
 }
 
-const planItems = [
-  {
-    title: "Prep for your Manifest OS recruiter screen",
-    detail: "Rehearse your 2-minute intro and write 3 questions about the team.",
-    tag: "Interview",
-    when: "Tue · 9:30 AM",
-    action: "Start prep",
-  },
-  {
-    title: "Apply to Stripe, Product Designer, Payments",
-    detail: "Saved from your matches. It was posted 2 days ago, so applying now gives you the best odds.",
-    tag: "Apply",
-    when: "Today",
-    action: "Apply",
-  },
-  {
-    title: "Reach out to a designer at Rho",
-    detail: "A warm intro before you apply tends to get more replies than a cold application. We drafted a note.",
-    tag: "Network",
-    when: "Today",
-    action: "Draft message",
-  },
-  {
-    title: "Send 10 applications this week",
-    detail: "11 of 10 sent. Goal met, so next week's target stays at 10.",
-    tag: "Goal",
-    when: "Done",
-    done: true,
-  },
+// ---------------------------------------------------------------------------
+// Feature previews: a made-up user (Sarah Mitchell) applying to Google
+// ---------------------------------------------------------------------------
+
+const nextSteps = [
+  { initials: "G", title: "Recruiter screen", meta: "Google · Tomorrow · 10:00 AM", action: "Practice", icon: MessageSquareText },
+  { initials: "G", title: "Reach out to Daniel Kim", meta: "Google · Today", action: "Draft outreach", icon: Send },
+  { initials: "FI", title: "Follow up with the recruiter", meta: "Figma · No reply in 9 days", action: "Follow up", icon: MailCheck },
+  { initials: "LI", title: "Follow up with Maya Chen", meta: "Linear · Fri, Dec 4", action: "Draft follow-up", icon: Send },
 ]
 
-export function PlanPreview() {
+/** The job page's Next step card, the dashboard's reminders, and the follow-up it schedules */
+export function NextStepsPreview() {
   return (
-    <Card className="gap-5 px-6 py-7 shadow-xl shadow-foreground/5 sm:px-9">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="font-medium">Your plan this week</p>
-          <p className="text-muted-foreground">Built from your goals and your numbers. Refreshes every Monday.</p>
-        </div>
-        <Badge variant="outline">1 of 4 done</Badge>
-      </div>
-      <div className="flex gap-3 rounded-lg bg-muted/70 p-4">
-        <Sparkles aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
-        <div>
-          <p className="font-medium">Your portfolio is landing. Focus on follow-through.</p>
-          <p className="mt-1 text-muted-foreground">
-            Your 7.9% interview rate beats the 3–5% norm. 14 applications are waiting on replies, so this week leans on
-            interviews and warm intros.
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4 rounded-[14px] bg-card p-5 shadow-xl shadow-primary/10 ring-[1.5px] ring-primary/35 sm:flex-row sm:items-center">
+        <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-[10px] bg-primary/10 text-primary">
+          <Send className="size-[18px]" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-medium tracking-wide text-primary uppercase">Next step</p>
+          <p className="mt-1 text-base font-semibold">Message Daniel Kim today</p>
+          <p className="mt-1 text-[13px] text-muted-foreground">
+            Daniel is likely the hiring manager. A short note puts a face to your application.
           </p>
         </div>
+        <div className="flex shrink-0 gap-2 sm:flex-col sm:items-end">
+          <span className={buttonVariants()}>Draft message</span>
+          <span className={buttonVariants({ variant: "outline" })}>Mark as sent</span>
+        </div>
       </div>
-      <ul className="flex flex-col">
-        {planItems.map((item) => (
-          <li key={item.title} className="flex gap-3 border-b border-border py-4 last:border-0">
-            <Checkbox checked={Boolean(item.done)} disabled aria-label={item.title} className="mt-0.5 disabled:opacity-100" />
-            <div className="min-w-0 flex-1">
-              <p className="font-medium">{item.title}</p>
-              <p className="mt-1 text-muted-foreground">{item.detail}</p>
-              <div className="mt-3 flex items-center gap-3">
-                <Badge variant="secondary">{item.tag}</Badge>
-                <span className="text-xs text-muted-foreground">{item.when}</span>
-                {item.action && (
-                  <span className={buttonVariants({ variant: "outline", size: "sm", className: "ml-auto" })}>{item.action}</span>
-                )}
+
+      <Card className="gap-1 px-5 py-5 shadow-sm">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-base font-semibold">Next steps</p>
+          <Badge variant="outline">3 due soon</Badge>
+        </div>
+        <p className="mb-2 text-[13px] text-muted-foreground">Small actions. Real forward movement.</p>
+        <ul className="flex flex-col">
+          {nextSteps.map((step, index) => (
+            <li key={step.title} className={cn("flex items-center gap-3 rounded-lg px-2 py-3", index === 0 && "bg-primary/5")}>
+              <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full border border-border bg-card text-[11px] font-medium text-muted-foreground">
+                {step.initials}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium">{step.title}</p>
+                <p className="truncate text-xs text-muted-foreground">{step.meta}</p>
               </div>
-            </div>
-          </li>
-        ))}
-      </ul>
+              <span className={buttonVariants({ variant: "outline", size: "sm", className: "shrink-0 shadow-xs" })}>
+                <step.icon data-icon="inline-start" aria-hidden="true" />
+                {step.action}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </Card>
+
+      <div className="flex items-center gap-2.5 self-center rounded-[10px] bg-foreground px-4 py-3 text-[13px] text-background shadow-lg">
+        <Check aria-hidden="true" className="size-4 shrink-0" />
+        <span>Daniel marked as contacted. We’ll remind you to follow up Dec 4.</span>
+        <span className="font-semibold">Undo</span>
+      </div>
+    </div>
+  )
+}
+
+function AiBadge() {
+  return (
+    <Badge variant="outline" className="gap-1 bg-card">
+      <Sparkles aria-hidden="true" className="size-3" />
+      AI-assisted
+    </Badge>
+  )
+}
+
+/** The cover letter and tailored resume cards from an application's Resources tab */
+export function MaterialsPreview() {
+  return (
+    <div className="grid items-start gap-4 sm:grid-cols-2">
+      <Card className="gap-4 px-5 py-5 shadow-lg shadow-foreground/5">
+        <div className="flex items-center justify-between">
+          <span aria-hidden="true" className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary">
+            <WandSparkles className="size-4" />
+          </span>
+          <AiBadge />
+        </div>
+        <div>
+          <p className="font-semibold">Cover letter</p>
+          <p className="mt-1.5 text-xs text-muted-foreground">Written in the voice and layout of your sample letter, drawing on your resume and this posting.</p>
+        </div>
+        <div className="rounded-lg border border-border p-3 text-xs leading-relaxed">
+          <p>Dear Google Recruiting Team,</p>
+          <p className="mt-2 line-clamp-6">
+            I am a product designer with 6+ years of experience building collaboration tools, writing to apply for the
+            Senior Product Designer position at Google. Reading through the posting, I noticed that the team is looking for
+            someone who can own complex design problems with minimal oversight, from early exploration…
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <span className={buttonVariants({ size: "sm", className: "flex-1" })}>
+            <Download data-icon="inline-start" aria-hidden="true" />
+            Download .docx
+          </span>
+          <span className={buttonVariants({ variant: "outline", size: "sm" })}>
+            <Copy data-icon="inline-start" aria-hidden="true" />
+            Copy
+          </span>
+        </div>
+      </Card>
+
+      <Card className="gap-4 px-5 py-5 shadow-lg shadow-foreground/5">
+        <div className="flex items-center justify-between">
+          <span aria-hidden="true" className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary">
+            <FileText className="size-4" />
+          </span>
+          <AiBadge />
+        </div>
+        <div>
+          <p className="font-semibold">Tailored resume</p>
+          <p className="mt-1.5 text-xs text-muted-foreground">Your own Word resume, reworded and reordered toward this posting. Same design.</p>
+        </div>
+        <div className="flex gap-2 rounded-lg border border-border p-3">
+          <FileText aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
+          <div className="min-w-0">
+            <p className="truncate text-xs font-medium">Sarah_Mitchell_Resume_Google_Senior_Product_Designer.docx</p>
+            <p className="mt-1 text-[11px] text-muted-foreground">8 lines reworded · 1 bullet group reordered</p>
+          </div>
+        </div>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          Emphasized end-to-end ownership, cross-functional collaboration, prototyping, and design system contributions to
+          match Google’s Senior Product Designer role.
+        </p>
+        <span className={buttonVariants({ size: "sm" })}>
+          <Download data-icon="inline-start" aria-hidden="true" />
+          Download .docx
+        </span>
+      </Card>
+    </div>
+  )
+}
+
+const lookFor = [
+  { group: "Start here", role: "Design Manager", why: "Likely your hiring manager", added: "Daniel" },
+  { group: "Start here", role: "Product Designer", why: "Teammates know the real work and often refer" },
+  { group: "Start here", role: "Design Recruiter", why: "Can tell you where your application stands" },
+  { group: "Also worth knowing", role: "Product Manager", why: "Often sits on the interview panel" },
+  { group: "Also worth knowing", role: "Engineering Manager", why: "The posting stresses working with engineering" },
+  { group: "Also worth knowing", role: "UX Researcher", why: "The posting mentions research" },
+]
+
+/** "Who to look for" from an application's Networking tab */
+export function WhoToLookForPreview() {
+  return (
+    <Card className="mx-auto w-full max-w-[420px] gap-4 px-5 py-5 shadow-lg shadow-foreground/5">
+      <div>
+        <p className="text-base font-semibold">Who to look for</p>
+        <p className="mt-1 text-sm text-muted-foreground">Picked from this posting. Start with the top three.</p>
+      </div>
+      {["Start here", "Also worth knowing"].map((group) => (
+        <div key={group}>
+          <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{group}</p>
+          <ul className="mt-1 flex flex-col divide-y divide-border">
+            {lookFor
+              .filter((item) => item.group === group)
+              .map((item) => (
+                <li key={item.role} className="flex items-center gap-2 py-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium">{item.role}</p>
+                    <p className="truncate text-[13px] text-muted-foreground">{item.why}</p>
+                  </div>
+                  {item.added ? (
+                    <span className="flex items-center gap-1 text-xs font-medium">
+                      <Check aria-hidden="true" className="size-3.5 text-primary" />
+                      {item.added} added
+                    </span>
+                  ) : (
+                    <span className="flex gap-2" aria-hidden="true">
+                      <span className={buttonVariants({ variant: "outline", size: "icon", className: "size-8" })}>
+                        <LinkedInIcon />
+                      </span>
+                      <span className={buttonVariants({ variant: "outline", size: "icon", className: "size-8" })}>
+                        <Plus />
+                      </span>
+                    </span>
+                  )}
+                </li>
+              ))}
+          </ul>
+        </div>
+      ))}
+      <p className="text-xs text-muted-foreground">Searches open LinkedIn in your browser. Nothing is collected automatically.</p>
     </Card>
+  )
+}
+
+function Chip({ label, selected = false }: { label: string; selected?: boolean }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex h-8 items-center gap-1.5 rounded-full border bg-card px-3 text-[13px] font-medium",
+        selected ? "border-[1.5px] border-primary" : "border-border",
+      )}
+    >
+      {selected && <Check aria-hidden="true" className="size-3.5 text-primary" />}
+      {label}
+    </span>
+  )
+}
+
+const draftedMessage = [
+  "Hi Daniel, I just applied for the Senior Product Designer role at Google. I’ve spent 6 years designing tools that help teams work together, and that’s exactly what draws me to Google Workspace.",
+  "Would you be open to a quick 20-minute chat about the team?",
+  "Thanks,\nSarah",
+]
+
+/** The Draft message panel */
+export function DraftMessagePreview() {
+  const length = draftedMessage.join("\n\n").length
+  return (
+    <div className="mx-auto w-full max-w-[460px] overflow-hidden rounded-[14px] bg-card shadow-xl shadow-foreground/10 ring-1 ring-foreground/10">
+      <div className="flex items-start gap-3 border-b border-border px-5 py-4">
+        <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full border border-border bg-muted text-[11px] font-medium text-muted-foreground">
+          DK
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold">Message Daniel Kim</p>
+          <p className="text-[13px] text-muted-foreground">Design Manager at Google · Likely hiring manager</p>
+        </div>
+        <X aria-hidden="true" className="size-4 text-muted-foreground" />
+      </div>
+      <div className="flex flex-col gap-4 px-5 py-4">
+        <div>
+          <p className="mb-2 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Send as</p>
+          <div className="flex flex-wrap gap-2">
+            <Chip label="Connection note" selected />
+            <Chip label="LinkedIn message" />
+            <Chip label="Email" />
+          </div>
+        </div>
+        <div>
+          <p className="mb-2 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Tone</p>
+          <div className="flex flex-wrap gap-2">
+            <Chip label="Warm" selected />
+            <Chip label="Direct" />
+            <Chip label="Brief" />
+          </div>
+        </div>
+        <div className="rounded-[10px] border-[1.5px] border-primary px-3.5 pt-3.5 pb-3">
+          <div className="flex flex-col gap-3 text-sm leading-[22px] whitespace-pre-line">
+            {draftedMessage.map((paragraph) => (
+              <p key={paragraph}>{paragraph}</p>
+            ))}
+          </div>
+          <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Sparkles aria-hidden="true" className="size-3.5" />
+            <span className="flex-1">Drafted from your profile and this posting</span>
+            <span className="font-medium tabular-nums">{length} / 300</span>
+          </p>
+        </div>
+        <div className="flex flex-col gap-2 rounded-[10px] bg-muted/50 px-3.5 py-3 text-[13px]">
+          <p className="font-semibold">Why this works</p>
+          {["Names the exact role, so they know why you’re writing", "Connects your experience to what Google builds", "Ends with one small, easy ask"].map((reason) => (
+            <p key={reason} className="flex items-start gap-2 text-muted-foreground">
+              <Check aria-hidden="true" className="mt-0.5 size-3.5 shrink-0 text-foreground" />
+              {reason}
+            </p>
+          ))}
+        </div>
+      </div>
+      <div className="flex flex-col gap-3 border-t border-border px-5 py-4">
+        <p className="flex items-center gap-2 text-[13px]">
+          <Checkbox checked disabled aria-label="Mark Daniel as contacted when I copy this" className="disabled:opacity-100" />
+          Mark Daniel as contacted when I copy this
+        </p>
+        <div className="flex items-center gap-2">
+          <span className={buttonVariants({ variant: "ghost", size: "sm" })}>
+            <RefreshCw data-icon="inline-start" aria-hidden="true" />
+            Rewrite
+          </span>
+          <span className="flex-1" />
+          <span className={buttonVariants({ variant: "outline", size: "sm" })}>Copy</span>
+          <span className={buttonVariants({ size: "sm" })}>
+            <ExternalLink data-icon="inline-start" aria-hidden="true" />
+            Copy &amp; open LinkedIn
+          </span>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+const prepQuestions = [
+  "Walk me through your background and what draws you to Google.",
+  "Why are you looking for a new role right now?",
+  "What are you hoping to find in your next team?",
+]
+
+/** Interview prep: questions for the interviewer you pick */
+export function InterviewPrepPreview() {
+  return (
+    <div className="mx-auto flex w-full max-w-[520px] flex-col gap-4">
+      <div>
+        <p className="text-xs font-medium text-muted-foreground">Practice with a different interviewer</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <span className={buttonVariants({ variant: "secondary", size: "sm" })}>Recruiter</span>
+          {["Hiring manager", "Team member", "Executive"].map((label) => (
+            <span key={label} className={buttonVariants({ variant: "outline", size: "sm" })}>{label}</span>
+          ))}
+        </div>
+      </div>
+      <Card className="gap-3 px-5 py-5 shadow-sm">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-base font-semibold">Recruiter questions</p>
+          <Badge variant="outline">6 prompts</Badge>
+        </div>
+        <p className="text-[13px] text-muted-foreground">Select a question to prepare an answer.</p>
+        <ol className="flex flex-col">
+          {prepQuestions.map((question, index) => (
+            <li key={question} className={cn("flex items-center gap-3 rounded-lg px-3 py-2.5", index === 0 && "bg-muted")}>
+              <span aria-hidden="true" className="grid size-6 shrink-0 place-items-center rounded-md bg-background text-[11px] font-medium text-muted-foreground">
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              <span className="text-[13px]">{question}</span>
+            </li>
+          ))}
+        </ol>
+      </Card>
+      <Card className="gap-2.5 px-5 py-5 shadow-sm">
+        <Badge variant="outline">Question 1 of 6</Badge>
+        <p className="text-lg leading-[26px] font-semibold">{prepQuestions[0]}</p>
+        <p className="text-[13px] text-muted-foreground">They want a concise story that connects your experience to this opening.</p>
+        <div className="mt-1 rounded-[10px] border border-border bg-muted/30 p-3.5">
+          <p className="text-[13px] font-semibold">Points worth bringing into your answer</p>
+          <ul className="mt-2 flex flex-col gap-2">
+            {["Start with your current focus in product design", "One turning point that shaped how you design", "Why this role is the natural next step"].map((point) => (
+              <li key={point} className="flex items-center gap-2 text-xs text-muted-foreground">
+                <span aria-hidden="true" className="size-1 shrink-0 rounded-full bg-primary" />
+                {point}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </Card>
+    </div>
   )
 }
 

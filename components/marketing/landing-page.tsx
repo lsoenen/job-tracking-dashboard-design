@@ -1,14 +1,18 @@
 import type { ReactNode } from "react"
 import Link from "next/link"
-import { ArrowRight, BriefcaseBusiness, ChartLine, CircleCheck, Sparkles, type LucideIcon } from "lucide-react"
+import { ArrowRight, CircleCheck, FileText, MessageSquareText, Users, type LucideIcon } from "lucide-react"
 
 import {
   ApplicationsPreview,
   DashboardPreview,
+  DraftMessagePreview,
+  InterviewPrepPreview,
   InterviewRateCard,
   MatchesPreview,
+  MaterialsPreview,
+  NextStepsPreview,
   PipelinePreview,
-  PlanPreview,
+  WhoToLookForPreview,
 } from "@/components/marketing/product-previews"
 import { CompanyLogo } from "@/components/onboarding/company-logo"
 import { PursuitLogo } from "@/components/pursuit-logo"
@@ -32,10 +36,50 @@ export function LandingPage() {
         <div id="features" className="scroll-mt-20">
           <FeatureRow
             badge="Free"
-            title="Every application, in one clean list"
-            description="Log a role in seconds and always know where it stands. No more digging through emails to remember who you talked to."
-            points={["Stages from saved to offer", "A next step on every application", "Search and filter instantly"]}
-            visual={<ApplicationsPreview />}
+            title="Pursuit tells you what to do next"
+            description="Every application gets one clear next move, lined up on your dashboard by when it's due: prep for tomorrow's recruiter screen, message the hiring manager, nudge a recruiter who's gone quiet. Each reminder has a button that takes you straight to doing it, and when you're done, Pursuit schedules the next one."
+            points={[
+              "Interview prep, right before the interview",
+              "Reach-outs on the day you planned them",
+              "Follow-up nudges when a week goes quiet",
+              "One click from reminder to done",
+            ]}
+            visual={<NextStepsPreview />}
+            tint="primary"
+            highlighted
+          />
+          <FeatureRow
+            badge="AI-assisted"
+            title="A tailored resume and cover letter for every role"
+            description="One click rewrites your resume and drafts a cover letter for the exact posting. They download as Word files that keep your design and sound like you."
+            points={["Keeps your own resume's layout and fonts", "Shows exactly what changed, and why", "Download as .docx, ready to send"]}
+            visual={<MaterialsPreview />}
+            tint="neutral"
+            reverse
+          />
+          <FeatureRow
+            badge="AI-assisted"
+            title="See who's behind every job posting"
+            description="Pursuit reads the posting and tells you who to find: the likely hiring manager, future teammates, the recruiter. Each one comes with the reason, straight from the posting."
+            points={["A ranked list: start with the top three", "One-click LinkedIn search for each role", "Nothing is scraped. You stay in control"]}
+            visual={<WhoToLookForPreview />}
+            tint="neutral"
+          />
+          <FeatureRow
+            badge="AI-assisted"
+            title="Messages that get replies"
+            description="Pick how you'll send it and the tone, and Pursuit drafts a short, specific note from your profile and the posting. Copy it, send it, and we'll remind you to follow up."
+            points={["Connection notes, LinkedIn messages or email", "Warm, direct or brief, always editable", "Follow-up reminders five days later"]}
+            visual={<DraftMessagePreview />}
+            tint="neutral"
+            reverse
+          />
+          <FeatureRow
+            badge="AI-assisted"
+            title="Practice for the person you're meeting"
+            description="A recruiter screen isn't a hiring manager interview. Choose who you're meeting and get the questions they're likely to ask about this role, with what each one is really testing."
+            points={["Recruiter, hiring manager, team or executive", "Answer angles drawn from your experience", "Your notes and progress are saved"]}
+            visual={<InterviewPrepPreview />}
             tint="neutral"
           />
           <FeatureRow
@@ -53,17 +97,12 @@ export function LandingPage() {
             reverse
           />
           <FeatureRow
-            badge="Pro · Coming soon"
-            title="A coach in your corner"
-            description="Every week, Pursuit turns your numbers into a short plan: what to do, why it matters and when to do it."
-            points={[
-              "A weekly plan built from your goals",
-              "Insights that explain what to change",
-              "Drafted outreach and follow-ups",
-              "Interview prep that counts down to the day",
-            ]}
-            visual={<PlanPreview />}
-            tint="primary"
+            badge="Free"
+            title="Every application, in one clean list"
+            description="Log a role in seconds and always know where it stands. No more digging through emails to remember who you talked to."
+            points={["Stages from saved to offer", "A next step on every application", "Search and filter instantly"]}
+            visual={<ApplicationsPreview />}
+            tint="neutral"
           />
           <FeatureRow
             badge="Pro · Coming soon"
@@ -135,11 +174,11 @@ function Hero() {
     <section className="bg-gradient-to-b from-card via-card to-accent/60 px-4 pt-20 pb-24 text-center sm:px-6">
       <Badge variant="outline">Built for product designers</Badge>
       <h1 className="mx-auto mt-6 max-w-4xl text-5xl font-semibold tracking-tighter text-balance sm:text-7xl">
-        Your job search, with a plan.
+        Apply smarter. Reach the right people. Walk in prepared.
       </h1>
       <p className="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground">
-        Pursuit tracks every application, shows you what&apos;s working, and tells you what to do next. Spend less time
-        managing your search and more time landing the role.
+        Pursuit tells you the next step on every application, then helps you take it: a tailored resume and cover letter,
+        the right person to message, the note to send, and prep for each interview.
       </p>
       <div className="mt-8">
         <SignupCapture />
@@ -182,19 +221,19 @@ function LogoStrip() {
 
 const reasons: { icon: LucideIcon; title: string; description: string }[] = [
   {
-    icon: BriefcaseBusiness,
-    title: "Everything in one place",
-    description: "Every application, contact and interview in one list, instead of five tabs and a spreadsheet.",
+    icon: FileText,
+    title: "Tailored in a click",
+    description: "A resume and cover letter written for each posting, in your own format and voice.",
   },
   {
-    icon: ChartLine,
-    title: "Know what's working",
-    description: "See your response and interview rates, benchmarked, and spot where applications stall.",
+    icon: Users,
+    title: "The right people, the right note",
+    description: "See who's behind every role, then send a message that actually gets a reply.",
   },
   {
-    icon: Sparkles,
-    title: "Know what to do next",
-    description: "Clear next steps, from follow-ups to interview prep, so your search never loses momentum.",
+    icon: MessageSquareText,
+    title: "Ready for every interview",
+    description: "Practice the questions your recruiter, hiring manager or future team will really ask.",
   },
 ]
 
@@ -207,8 +246,8 @@ function WhyPursuit() {
           Job hunting shouldn&apos;t feel like a second job.
         </h2>
         <p className="mx-auto mt-5 max-w-xl text-lg text-muted-foreground">
-          Most trackers are spreadsheets with a nicer font. Pursuit helps you see what&apos;s working and what to do
-          about it.
+          Most trackers just store your applications. Pursuit does the next step with you, from the first draft to the
+          final round.
         </p>
         <div className="mt-12 grid gap-6 text-left md:grid-cols-3">
           {reasons.map(({ icon: Icon, title, description }) => (
@@ -247,6 +286,7 @@ function FeatureRow({
   visual,
   tint,
   reverse = false,
+  highlighted = false,
 }: {
   badge: string
   title: string
@@ -255,10 +295,12 @@ function FeatureRow({
   visual: ReactNode
   tint: "neutral" | "primary"
   reverse?: boolean
+  /** A tinted band that sets the section apart from the rest */
+  highlighted?: boolean
 }) {
   const isPro = badge.startsWith("Pro")
   return (
-    <section className="px-4 py-20 sm:px-6 lg:py-28">
+    <section className={cn("px-4 py-20 sm:px-6 lg:py-28", highlighted && "bg-primary/[0.04]")}>
       <div className="mx-auto grid max-w-[1200px] items-center gap-12 lg:grid-cols-2 lg:gap-20">
         <div className={cn(reverse && "lg:order-2")}>
           <Badge variant="outline" className={cn(isPro && "border-primary/30 text-primary")}>
@@ -273,7 +315,7 @@ function FeatureRow({
         <div
           className={cn(
             "rounded-3xl p-6 sm:p-10",
-            tint === "primary" ? "bg-accent/60" : "bg-background",
+            highlighted ? "bg-card ring-1 ring-primary/10" : tint === "primary" ? "bg-accent/60" : "bg-background",
             reverse && "lg:order-1",
           )}
         >
@@ -287,7 +329,7 @@ function FeatureRow({
 const steps = [
   { title: "Tell us what you want", description: "Pick your industries, dream companies and salary range. It takes about two minutes." },
   { title: "Track every application", description: "Save matches or add roles yourself. Each one gets a stage and a next step." },
-  { title: "Know what to do next", description: "Watch your numbers improve and follow a simple plan each week." },
+  { title: "Do the next step", description: "Tailor your resume, message the right people and prep for each interview, all from one place." },
 ]
 
 function HowItWorks() {
@@ -320,11 +362,10 @@ function Pricing() {
       <div className="mx-auto max-w-[904px] text-center">
         <p className={eyebrow}>Pricing</p>
         <h2 className="mt-4 text-4xl font-semibold tracking-tight text-balance sm:text-5xl">
-          Start free. Add a coach when you&apos;re ready.
+          Start free. Upgrade when you want help.
         </h2>
         <p className="mx-auto mt-5 max-w-xl text-lg text-muted-foreground">
-          Everything you do by hand is free, forever. Smart features that do the thinking with you are coming to Pursuit
-          Pro.
+          Everything you do by hand is free, forever. Pro adds the features that do the work with you.
         </p>
 
         <div className="mt-12 grid gap-6 text-left md:grid-cols-2">
@@ -352,18 +393,18 @@ function Pricing() {
             price="$12"
             per="per month"
             note="or $96 a year, about $8 a month"
-            summary="Smart features that turn your numbers into a plan."
+            summary="Features that do the next step with you."
             cta={
               <Link href="/signup" className={buttonVariants({ variant: "outline", className: "h-11 w-full" })}>
                 Join the waitlist
               </Link>
             }
             features={[
-              "Smart job matches from company career pages",
-              "A weekly coaching plan",
-              "Insights on what to change",
+              "Tailored resumes and cover letters",
+              "Who to reach out to, for every posting",
               "Drafted outreach and follow-ups",
-              "Interview prep plans with countdowns",
+              "Interview prep for each interviewer",
+              "Smart job matches from company career pages",
             ]}
             highlighted
           />
