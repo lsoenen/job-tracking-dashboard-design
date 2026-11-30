@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 
-import { contactColumns, contactFromRow, type Contact, type ContactRow } from "@/lib/networking"
+import { contactColumns, contactFromRow, followUpDate, type Contact, type ContactRow } from "@/lib/networking"
 import type { PlannedOutreach, RecruiterContact } from "@/lib/dashboard-metrics"
 import { createClient } from "@/lib/supabase/client"
 
@@ -20,7 +20,18 @@ function toRow(draft: Partial<ContactDraft>) {
   if (draft.outreachStatus !== undefined) row.outreach_status = draft.outreachStatus
   if (draft.lastContactedOn !== undefined) row.last_contacted_on = draft.lastContactedOn || null
   if (draft.notes !== undefined) row.notes = draft.notes.trim()
+  if (draft.connection !== undefined) row.connection = draft.connection
   return row
+}
+
+/** True when the database doesn't have the `connection` column yet (migration not run) */
+function isMissingConnectionColumn(error: { message: string; code?: string } | null) {
+  return Boolean(error && (error.code === "PGRST204" || /connection/i.test(error.message)))
+}
+
+function withoutConnection(row: Record<string, unknown>) {
+  const { connection: _connection, ...rest } = row
+  return rest
 }
 
 /** Recruiters logged across all applications, for follow-up nudges on the dashboard */
@@ -68,7 +79,10 @@ export function useRecruiterContacts() {
   return recruiters
 }
 
-/** Contacts across all applications that haven't been contacted yet but have a reach-out date */
+/**
+ * Contacts across all applications with a dated next move: a planned first reach-out, or a
+ * follow-up a few days after reaching out without a reply
+ */
 export function usePlannedOutreach() {
   const [outreach, setOutreach] = useState<PlannedOutreach[]>([])
 
@@ -77,15 +91,15 @@ export function usePlannedOutreach() {
 
     createClient()
       .from("application_contacts")
-      .select("id, application_id, name, last_contacted_on")
-      .eq("outreach_status", "not-contacted")
+      .select("id, application_id, name, outreach_status, last_contacted_on")
+      .in("outreach_status", ["not-contacted", "reached-out"])
       .not("last_contacted_on", "is", null)
       .then(
         ({
           data,
           error,
         }: {
-          data: Pick<ContactRow, "id" | "application_id" | "name" | "last_contacted_on">[] | null
+          data: Pick<ContactRow, "id" | "application_id" | "name" | "outreach_status" | "last_contacted_on">[] | null
           error: { message: string } | null
         }) => {
           if (cancelled) return
@@ -94,11 +108,13 @@ export function usePlannedOutreach() {
             return
           }
           setOutreach(
-            (data ?? []).flatMap((row) =>
-              row.last_contacted_on
-                ? [{ contactId: row.id, applicationId: row.application_id, name: row.name, reachOutOn: row.last_contacted_on }]
-                : [],
-            ),
+            (data ?? []).flatMap((row): PlannedOutreach[] => {
+              if (!row.last_contacted_on) return []
+              const base = { contactId: row.id, applicationId: row.application_id, name: row.name }
+              return row.outreach_status === "reached-out"
+                ? [{ ...base, kind: "follow-up", reachOutOn: followUpDate(row.last_contacted_on) }]
+                : [{ ...base, kind: "reach-out", reachOutOn: row.last_contacted_on }]
+            }),
           )
         },
       )
@@ -145,11 +161,11 @@ export function useApplicationContacts(applicationId: string) {
 
   const addContact = useCallback(
     async (draft: ContactDraft) => {
-      const { data, error } = await createClient()
-        .from("application_contacts")
-        .insert({ application_id: applicationId, ...toRow(draft) })
-        .select(contactColumns)
-        .single()
+      const row = { application_id: applicationId, ...toRow(draft) }
+      const insert = (values: Record<string, unknown>) =>
+        createClient().from("application_contacts").insert(values).select(contactColumns).single()
+      let { data, error } = await insert(row)
+      if (isMissingConnectionColumn(error)) ({ data, error } = await insert(withoutConnection(row)))
 
       if (error) {
         console.error("Adding contact failed:", error.message)
@@ -167,12 +183,10 @@ export function useApplicationContacts(applicationId: string) {
     if (!previous) return false
     setContacts((current) => current.map((contact) => (contact.id === contactId ? { ...contact, ...patch } : contact)))
 
-    const { data, error } = await createClient()
-      .from("application_contacts")
-      .update(toRow(patch))
-      .eq("id", contactId)
-      .select(contactColumns)
-      .single()
+    const update = (values: Record<string, unknown>) =>
+      createClient().from("application_contacts").update(values).eq("id", contactId).select(contactColumns).single()
+    let { data, error } = await update(toRow(patch))
+    if (isMissingConnectionColumn(error)) ({ data, error } = await update(withoutConnection(toRow(patch))))
 
     if (error) {
       console.error("Updating contact failed:", error.message)

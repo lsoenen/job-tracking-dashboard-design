@@ -30,6 +30,7 @@ export const emptyContactDraft: ContactDraft = {
   outreachStatus: "not-contacted",
   lastContactedOn: "",
   notes: "",
+  connection: "not-met",
 }
 
 function todayIsoDate() {

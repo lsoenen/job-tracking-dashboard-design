@@ -23,15 +23,80 @@ export const relationshipLabels: Record<ContactRelationship, string> = {
   other: "Other",
 }
 
-export const outreachStatuses = ["not-contacted", "reached-out", "replied", "referred", "no-response"] as const
+export const outreachStatuses = ["not-contacted", "reached-out", "replied", "coffee-chat", "referred", "no-response"] as const
 export type OutreachStatus = (typeof outreachStatuses)[number]
 
 export const outreachLabels: Record<OutreachStatus, string> = {
   "not-contacted": "Not contacted",
-  "reached-out": "Reached out",
+  "reached-out": "Contacted",
   replied: "Replied",
+  "coffee-chat": "Coffee chat",
   referred: "Referred me",
   "no-response": "No response",
+}
+
+/** How well the user knows a contact, used to tailor drafted messages */
+export const contactConnections = ["not-met", "mutual", "know"] as const
+export type ContactConnection = (typeof contactConnections)[number]
+
+export const connectionLabels: Record<ContactConnection, string> = {
+  "not-met": "Haven’t met",
+  mutual: "Mutual connection",
+  know: "Know them",
+}
+
+/** Days after reaching out before suggesting a follow-up */
+export const followUpAfterDays = 5
+
+/** The date to follow up after reaching out on `contactedOn` (yyyy-MM-dd) */
+export function followUpDate(contactedOn: string) {
+  const date = new Date(`${contactedOn}T12:00:00`)
+  date.setDate(date.getDate() + followUpAfterDays)
+  return date.toISOString().slice(0, 10)
+}
+
+/** Conversations counted toward the per-role goal */
+export function hasReplied(status: OutreachStatus) {
+  return status === "replied" || status === "coffee-chat" || status === "referred"
+}
+
+/** A display name from a LinkedIn profile URL: linkedin.com/in/josh-sternberg-4a1b2 → "Josh Sternberg" */
+export function nameFromLinkedInUrl(value: string) {
+  const match = value.match(/linkedin\.com\/in\/([^/?#]+)/i)
+  if (!match) return ""
+  let slug: string
+  try {
+    slug = decodeURIComponent(match[1])
+  } catch {
+    slug = match[1]
+  }
+  const words = slug
+    .split(/[-_]+/)
+    // Drop LinkedIn's trailing id segments ("4a1b2c", "123456")
+    .filter((word) => word && !/\d/.test(word))
+  if (words.length === 0 || words.length > 5) return ""
+  return words.map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(" ")
+}
+
+/**
+ * Job board listings sometimes save the company as "Rho — New York, NY | LinkedIn Jobs".
+ * Splits that into the company, location and source for display.
+ */
+export function parseCompanyListing(value: string) {
+  const parts = value
+    .split(/\s+[—–]\s+|\s+-\s+|\s*\|\s*/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+  if (parts.length < 2) return { name: value.trim() }
+
+  const sourcePattern = /\b(linkedin|indeed|glassdoor|greenhouse|lever|wellfound|ziprecruiter|workday|built ?in)\b/i
+  const sourcePart = parts.slice(1).find((part) => sourcePattern.test(part))
+  const location = parts.slice(1).find((part) => part !== sourcePart)
+  return {
+    name: parts[0],
+    location,
+    source: sourcePart?.replace(/\s+jobs?$/i, "").trim(),
+  }
 }
 
 export type Contact = {
@@ -49,6 +114,7 @@ export type Contact = {
    */
   lastContactedOn?: string
   notes: string
+  connection: ContactConnection
 }
 
 /** The label for the contact's date, which depends on whether they've been contacted yet */
@@ -78,10 +144,12 @@ export type ContactRow = {
   outreach_status: OutreachStatus
   last_contacted_on: string | null
   notes: string
+  /** Missing until the networking redesign migration has run */
+  connection?: ContactConnection | null
 }
 
-export const contactColumns =
-  "id, application_id, name, title, relationship, linkedin_url, email, outreach_status, last_contacted_on, notes"
+// "*" so contacts still load if the `connection` column hasn't been added yet
+export const contactColumns = "*"
 
 export function contactFromRow(row: ContactRow): Contact {
   return {
@@ -95,6 +163,7 @@ export function contactFromRow(row: ContactRow): Contact {
     outreachStatus: row.outreach_status,
     lastContactedOn: row.last_contacted_on ?? undefined,
     notes: row.notes,
+    connection: row.connection && contactConnections.includes(row.connection) ? row.connection : "not-met",
   }
 }
 

@@ -97,8 +97,13 @@ export type PlannedOutreach = {
   contactId: string
   applicationId: string
   name: string
+  /** A first reach-out, or a nudge after reaching out without a reply */
+  kind: "reach-out" | "follow-up"
   reachOutOn: string
 }
+
+/** Stop suggesting a contact follow-up this many days after it was due */
+const contactFollowUpWindowDays = 14
 
 function dueLabel(dueDate: string | undefined, today: Date) {
   if (!dueDate) return { label: "No date set", isOverdue: false }
@@ -161,14 +166,18 @@ export function getUpcomingSteps(
   const outreachSteps = outreach.flatMap((item) => {
     const application = byId.get(item.applicationId)
     if (!application || application.status === "Not moving forward") return []
+    const isFollowUp = item.kind === "follow-up"
+    if (isFollowUp && differenceInCalendarDays(today, toDate(item.reachOutOn)) > contactFollowUpWindowDays) return []
+    const href = `/applications/${application.id}?tab=networking`
     return [
       step(
         `contact-${item.contactId}`,
         application,
-        `Reach out to ${item.name}`,
-        `/applications/${application.id}?tab=networking`,
+        isFollowUp ? `Follow up with ${item.name}` : `Reach out to ${item.name}`,
+        href,
         item.reachOutOn,
-        { kind: "outreach", label: "Draft outreach", href: `/applications/${application.id}?tab=networking` },
+        // Opens the message drafter for this person on the Networking tab
+        { kind: "outreach", label: isFollowUp ? "Draft follow-up" : "Draft outreach", href: `${href}&draft=${item.contactId}` },
       ),
     ]
   })
