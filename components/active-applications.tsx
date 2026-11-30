@@ -62,7 +62,7 @@ export function ActiveApplications() {
         <div className="hidden grid-cols-[minmax(130px,1fr)_minmax(100px,0.65fr)_minmax(150px,1.1fr)] gap-3 bg-muted px-2 py-3 text-xs font-medium text-foreground sm:grid">
           <span>Company &amp; role</span>
           <span>Stage</span>
-          <span>Next step</span>
+          <span className="pl-3">Next step</span>
         </div>
         {filteredApplications.length > 0 ? (
           <ul aria-labelledby="applications-heading" className="divide-y divide-border">
@@ -92,7 +92,7 @@ export function ActiveApplications() {
                   <StatusLabel status={application.status} />
                 </Badge>
 
-                <div className="min-w-0">
+                <div className="min-w-0 sm:pl-3">
                   <p className="truncate text-sm font-medium">{application.nextStep}</p>
                   <p className="mt-1 text-xs text-muted-foreground">{application.due}</p>
                 </div>
