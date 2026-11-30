@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { ArrowRight, Check, LoaderCircle, MessageSquareText, RotateCw, Sparkles } from "lucide-react"
 
@@ -12,6 +12,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { Textarea } from "@/components/ui/textarea"
 import type { Application } from "@/lib/applications"
 import { getQuestionInterviewer, questionInterviewers, type QuestionInterviewerId } from "@/lib/interview-prep"
+import { createClient } from "@/lib/supabase/client"
 
 type PreparedQuestion = {
   question: string
@@ -27,13 +28,118 @@ type QuestionSet = {
   practiced: number[]
 }
 
+type QuestionSets = Partial<Record<QuestionInterviewerId, QuestionSet>>
+
+/** Saved as the "interview-prep" row in application_materials */
+type SavedInterviewPrep = { sets: QuestionSets; interviewer: QuestionInterviewerId }
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+}
+
+/** Reads saved prep defensively, keeping only well-formed sets for known interviewers */
+function readSavedPrep(content: unknown): SavedInterviewPrep | null {
+  if (!isRecord(content) || !isRecord(content.sets)) return null
+  const sets: QuestionSets = {}
+
+  for (const option of questionInterviewers) {
+    const set = content.sets[option.id]
+    if (!isRecord(set) || !Array.isArray(set.questions) || set.questions.length === 0) continue
+    const questions = set.questions.filter(
+      (item): item is PreparedQuestion =>
+        isRecord(item) && typeof item.question === "string" && typeof item.why === "string" && Array.isArray(item.answerFocus),
+    )
+    if (!questions.length) continue
+    const notes = isRecord(set.notes)
+      ? Object.fromEntries(Object.entries(set.notes).filter(([, value]) => typeof value === "string").map(([key, value]) => [Number(key), value as string]))
+      : {}
+    const practiced = Array.isArray(set.practiced)
+      ? set.practiced.filter((index): index is number => Number.isInteger(index) && index >= 0 && index < questions.length)
+      : []
+    const selectedIndex = typeof set.selectedIndex === "number" && set.selectedIndex >= 0 && set.selectedIndex < questions.length ? set.selectedIndex : 0
+    sets[option.id] = { questions, notes, practiced, selectedIndex }
+  }
+
+  const interviewer = getQuestionInterviewer(content.interviewer)?.id ?? (Object.keys(sets)[0] as QuestionInterviewerId | undefined) ?? "hiring-manager"
+  return { sets, interviewer }
+}
+
 export function ApplicationInterviewPrep({ application }: { application: Application }) {
   const { profile } = useJobProfile()
   // Each interviewer keeps its own set, so switching roles never loses work
-  const [sets, setSets] = useState<Partial<Record<QuestionInterviewerId, QuestionSet>>>({})
+  const [sets, setSets] = useState<QuestionSets>({})
   const [interviewerId, setInterviewerId] = useState<QuestionInterviewerId>("hiring-manager")
   const [generatingId, setGeneratingId] = useState<QuestionInterviewerId | null>(null)
   const [error, setError] = useState("")
+  const [loadState, setLoadState] = useState<"loading" | "ready">("loading")
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle")
+  // The load itself shouldn't trigger a save
+  const skipNextSave = useRef(true)
+  const pendingSave = useRef<(() => Promise<void>) | null>(null)
+
+  // Load previously generated questions and progress for this application
+  useEffect(() => {
+    let cancelled = false
+    setLoadState("loading")
+
+    createClient()
+      .from("application_materials")
+      .select("content")
+      .eq("application_id", application.id)
+      .eq("kind", "interview-prep")
+      .maybeSingle()
+      .then(({ data, error: loadError }: { data: { content: unknown } | null; error: { message: string } | null }) => {
+        if (cancelled) return
+        if (loadError) console.error("Loading interview prep failed:", loadError.message)
+        const saved = readSavedPrep(data?.content)
+        skipNextSave.current = true
+        setSets(saved?.sets ?? {})
+        if (saved) setInterviewerId(saved.interviewer)
+        setLoadState("ready")
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [application.id])
+
+  // Save shortly after changes, like the other generated materials
+  useEffect(() => {
+    if (loadState !== "ready") return
+    if (skipNextSave.current) {
+      skipNextSave.current = false
+      return
+    }
+
+    const content: SavedInterviewPrep = { sets, interviewer: interviewerId }
+    const save = async () => {
+      pendingSave.current = null
+      setSaveState("saving")
+      const { error: saveError } = await createClient()
+        .from("application_materials")
+        .upsert({ application_id: application.id, kind: "interview-prep", content }, { onConflict: "application_id,kind" })
+      if (saveError) {
+        console.error("Saving interview prep failed:", saveError.message)
+        setSaveState("error")
+        return
+      }
+      setSaveState("saved")
+    }
+
+    pendingSave.current = save
+    const timer = setTimeout(() => void save(), 800)
+    return () => clearTimeout(timer)
+  }, [sets, interviewerId, loadState, application.id])
+
+  // Don't drop a change that was still waiting to save when leaving the tab or page
+  useEffect(() => {
+    const flush = () => void pendingSave.current?.()
+    window.addEventListener("pagehide", flush)
+    return () => {
+      window.removeEventListener("pagehide", flush)
+      flush()
+    }
+  }, [])
 
   const interviewer = getQuestionInterviewer(interviewerId) ?? questionInterviewers[1]
   const activeSet = sets[interviewerId]
@@ -164,7 +270,14 @@ export function ApplicationInterviewPrep({ application }: { application: Applica
 
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
-      {questions.length ? (
+      {loadState === "loading" ? (
+        <Card className="border-border shadow-none">
+          <CardContent role="status" className="flex min-h-64 items-center justify-center gap-2 text-sm text-muted-foreground">
+            <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+            Loading your interview prep
+          </CardContent>
+        </Card>
+      ) : questions.length ? (
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(250px,0.82fr)_minmax(0,1.28fr)]">
           <Card className="border-border shadow-none">
             <CardHeader className="pb-3">
@@ -251,7 +364,13 @@ export function ApplicationInterviewPrep({ application }: { application: Applica
                       rows={5}
                       maxLength={2000}
                     />
-                    <FieldDescription>Your notes stay in this page session. Use your own examples and wording.</FieldDescription>
+                    <FieldDescription role="status" className={saveState === "error" ? "text-destructive" : undefined}>
+                      {saveState === "saving"
+                        ? "Saving…"
+                        : saveState === "error"
+                          ? "Couldn't save your latest changes. Keep typing to try again."
+                          : "Your notes save automatically. Use your own examples and wording."}
+                    </FieldDescription>
                   </Field>
                 </FieldGroup>
 
