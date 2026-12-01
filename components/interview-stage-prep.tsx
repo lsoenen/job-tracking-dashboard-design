@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react"
 import Link from "next/link"
-import { ArrowRight, Check, ChevronRight, CircleAlert, ClipboardCheck, MessageCircleQuestion, Quote, Search } from "lucide-react"
+import { ArrowRight, Check, ChevronRight, CircleAlert, ClipboardCheck, Lightbulb, MessageCircleQuestion, Quote, Search } from "lucide-react"
 
 import { useJobProfile } from "@/components/job-profile-provider"
 import { Badge } from "@/components/ui/badge"
@@ -396,23 +396,20 @@ export function StagePrepView({
               <CardTitle className="text-lg leading-relaxed sm:text-xl">{selected.question}</CardTitle>
             </CardHeader>
             <CardContent>
-              {(selected.source || selected.why_they_ask) && (
-                <div className="mb-4 flex flex-wrap gap-2">
-                  {selected.source && (
-                    <HoverDetail icon={<Quote data-icon="inline-start" aria-hidden="true" />} label="Where it came from">
-                      <p className="text-xs italic leading-relaxed text-muted-foreground">“{selected.source}”</p>
-                    </HoverDetail>
-                  )}
-                  {selected.why_they_ask && (
-                    <HoverDetail icon={<Search data-icon="inline-start" aria-hidden="true" />} label="Why they're asking">
-                      <p className="text-xs leading-relaxed">{selected.why_they_ask}</p>
-                    </HoverDetail>
-                  )}
-                </div>
-              )}
-              <div className="rounded-lg border border-border bg-muted/30 p-4">
-                <h3 className="text-sm font-medium">How to answer</h3>
-                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{selected.how_to_answer}</p>
+              <div className="flex flex-wrap gap-2">
+                {selected.source && (
+                  <HoverDetail icon={<Quote data-icon="inline-start" aria-hidden="true" />} label="Where it came from">
+                    <p className="text-xs italic leading-relaxed text-muted-foreground">“{selected.source}”</p>
+                  </HoverDetail>
+                )}
+                {selected.why_they_ask && (
+                  <HoverDetail icon={<Search data-icon="inline-start" aria-hidden="true" />} label="Why they're asking">
+                    <p className="text-xs leading-relaxed">{selected.why_they_ask}</p>
+                  </HoverDetail>
+                )}
+                <HoverDetail icon={<Lightbulb data-icon="inline-start" aria-hidden="true" />} label="Give me a hint">
+                  <p className="text-xs leading-relaxed">{selected.how_to_answer}</p>
+                </HoverDetail>
               </div>
 
               <FieldGroup className="mt-5">
