@@ -2,12 +2,13 @@
 
 import { useEffect, useState, type ReactNode } from "react"
 import Link from "next/link"
-import { ArrowRight, Check, ChevronRight, CircleAlert, ClipboardCheck, MessageCircleQuestion, Quote } from "lucide-react"
+import { ArrowRight, Check, ChevronRight, CircleAlert, ClipboardCheck, MessageCircleQuestion, Quote, Search } from "lucide-react"
 
 import { useJobProfile } from "@/components/job-profile-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
@@ -31,6 +32,22 @@ const checklistTones = [
   { id: "check", label: "to clarify", statuses: ["partially_meets", "unclear"], bar: "bg-warning", text: "text-warning" },
   { id: "gap", label: "not met", statuses: ["does_not_meet"], bar: "bg-destructive", text: "text-destructive" },
 ] as const
+
+/** A secondary button that shows its detail in a popover on hover (or on tap/click, for touch and keyboard) */
+function HoverDetail({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
+  return (
+    <Popover>
+      <PopoverTrigger openOnHover delay={100} render={<Button type="button" size="sm" variant="secondary" />}>
+        {icon}
+        {label}
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-80">
+        <PopoverTitle className="text-xs font-medium text-muted-foreground">{label}</PopoverTitle>
+        {children}
+      </PopoverContent>
+    </Popover>
+  )
+}
 
 /** A button-sized summary that opens a dialog with the full detail */
 function DrillDownButton({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
@@ -379,27 +396,24 @@ export function StagePrepView({
               <CardTitle className="text-lg leading-relaxed sm:text-xl">{selected.question}</CardTitle>
             </CardHeader>
             <CardContent>
-              <dl className="flex flex-col gap-4">
-                {selected.why_they_ask && (
-                  <div>
-                    <dt className="text-xs font-medium text-muted-foreground">Why they ask</dt>
-                    <dd className="mt-1 text-sm leading-relaxed">{selected.why_they_ask}</dd>
-                  </div>
-                )}
-                {selected.source && (
-                  <div>
-                    <dt className="text-xs font-medium text-muted-foreground">Source</dt>
-                    <dd className="mt-1 flex items-start gap-2 text-xs italic leading-relaxed text-muted-foreground">
-                      <Quote aria-hidden="true" className="mt-0.5 size-3 shrink-0" />
-                      {selected.source}
-                    </dd>
-                  </div>
-                )}
-                <div className="rounded-lg border border-border bg-muted/30 p-4">
-                  <dt className="text-sm font-medium">How to answer</dt>
-                  <dd className="mt-2 text-xs leading-relaxed text-muted-foreground">{selected.how_to_answer}</dd>
+              {(selected.source || selected.why_they_ask) && (
+                <div className="mb-4 flex flex-wrap gap-2">
+                  {selected.source && (
+                    <HoverDetail icon={<Quote data-icon="inline-start" aria-hidden="true" />} label="Where it came from">
+                      <p className="text-xs italic leading-relaxed text-muted-foreground">“{selected.source}”</p>
+                    </HoverDetail>
+                  )}
+                  {selected.why_they_ask && (
+                    <HoverDetail icon={<Search data-icon="inline-start" aria-hidden="true" />} label="Why they're asking">
+                      <p className="text-xs leading-relaxed">{selected.why_they_ask}</p>
+                    </HoverDetail>
+                  )}
                 </div>
-              </dl>
+              )}
+              <div className="rounded-lg border border-border bg-muted/30 p-4">
+                <h3 className="text-sm font-medium">How to answer</h3>
+                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{selected.how_to_answer}</p>
+              </div>
 
               <FieldGroup className="mt-5">
                 <Field>
