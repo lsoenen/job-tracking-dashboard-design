@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { ArrowRight, Check, ChevronRight, CircleAlert, ClipboardCheck, Lightbulb, MessageCircleQuestion, Quote, Search } from "lucide-react"
 
@@ -306,6 +306,18 @@ export function StagePrepView({
   const isPracticed = practiced.includes(index)
   let position = 0
 
+  // Keep the selected question in view when "Next question" moves past the visible part of the list
+  const listRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const list = listRef.current
+    const button = list?.querySelector<HTMLElement>('[aria-pressed="true"]')
+    if (!list || !button) return
+    const top = button.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop
+    if (top < list.scrollTop || top + button.offsetHeight > list.scrollTop + list.clientHeight) {
+      list.scrollTo({ top: top - 8, behavior: "smooth" })
+    }
+  }, [index])
+
   const checklist = prep.screening_checklist ?? []
   const redFlags = prep.red_flags_to_prepare_for
 
@@ -324,17 +336,19 @@ export function StagePrepView({
         )}
       </Card>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(250px,0.82fr)_minmax(0,1.28fr)]">
-        <Card className="border-border shadow-none">
-          <CardHeader className="pb-3">
+      <div className="grid gap-4 lg:grid-cols-[minmax(250px,0.82fr)_minmax(0,1.28fr)]">
+        {/* On wide screens the list fills the row the question card sets, and scrolls within it */}
+        <div className="lg:relative">
+        <Card className="flex max-h-[30rem] flex-col border-border shadow-none lg:absolute lg:inset-0 lg:max-h-none">
+          <CardHeader className="shrink-0 pb-3">
             <div className="flex items-center justify-between gap-3">
               <CardTitle className="text-base">Likely questions</CardTitle>
               <Badge variant="outline">{questions.length} prompts</Badge>
             </div>
             <CardDescription>Most likely first. Select one to prepare an answer.</CardDescription>
           </CardHeader>
-          <CardContent>
-            <div className="flex flex-col gap-4">
+          <CardContent className="flex min-h-0 flex-1 flex-col">
+            <div ref={listRef} className="-mx-2 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-2">
               {prep.question_groups.map((group) => (
                 <section key={group.theme} aria-label={group.theme}>
                   <h3 className="mb-1.5 px-3 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{group.theme}</h3>
@@ -364,7 +378,7 @@ export function StagePrepView({
                 </section>
               ))}
             </div>
-            <div className="mt-5 border-t border-border pt-4">
+            <div className="mt-4 shrink-0 border-t border-border pt-4">
               <div className="mb-2 flex items-center justify-between gap-3 text-xs">
                 <span className="font-medium">Practice progress</span>
                 <span className="text-muted-foreground">{practiced.length} / {questions.length}</span>
@@ -382,6 +396,7 @@ export function StagePrepView({
             </div>
           </CardContent>
         </Card>
+        </div>
 
         {selected && (
           <Card className="border-border shadow-none">
@@ -420,7 +435,7 @@ export function StagePrepView({
                     value={notes[index] ?? ""}
                     onChange={(event) => onNotesChange(index, event.target.value)}
                     placeholder="Keep it short: the point you want to land and one real example."
-                    rows={5}
+                    rows={8}
                     maxLength={2000}
                   />
                   <FieldDescription role="status" className={saveState === "error" ? "text-destructive" : undefined}>
