@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
-import { ArrowRight, Check, ChevronRight, CircleAlert, ClipboardCheck, Lightbulb, MessageCircleQuestion, Quote, Search } from "lucide-react"
+import { ArrowRight, Check, CircleAlert, ClipboardCheck, Lightbulb, MessageCircleQuestion, Quote, Search, Target } from "lucide-react"
 
 import { useJobProfile } from "@/components/job-profile-provider"
 import { Badge } from "@/components/ui/badge"
@@ -38,7 +38,7 @@ const checklistTones = [
 function HoverDetail({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
   return (
     <Popover>
-      <PopoverTrigger openOnHover delay={100} render={<Button type="button" size="sm" variant="secondary" />}>
+      <PopoverTrigger openOnHover delay={100} render={<Button type="button" size="sm" variant="contrast" />}>
         {icon}
         {label}
       </PopoverTrigger>
@@ -50,27 +50,39 @@ function HoverDetail({ icon, label, children }: { icon: ReactNode; label: string
   )
 }
 
-/** A button-sized summary that opens a dialog with the full detail */
-function DrillDownButton({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
+/** A compact button that opens a dialog with the full detail */
+function DrillDownButton({ icon, title, meta }: { icon: ReactNode; title: string; meta?: string }) {
   return (
-    <DialogTrigger
-      render={
-        <Button
-          type="button"
-          variant="outline"
-          className="h-auto w-full items-center justify-between gap-3 whitespace-normal px-3 py-2.5 text-left"
-        />
-      }
-    >
-      <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <span className="flex items-center gap-2 text-sm font-medium">
-          {icon}
-          {title}
-        </span>
-        {children}
-      </span>
-      <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+    <DialogTrigger render={<Button type="button" size="sm" variant="contrast" />}>
+      {icon}
+      {title}
+      {meta && <span className="font-normal text-muted-foreground">{meta}</span>}
     </DialogTrigger>
+  )
+}
+
+/** Shared layout for the prep's detail dialogs */
+function DetailDialogContent({ title, description, wide, children }: { title: string; description?: ReactNode; wide?: boolean; children: ReactNode }) {
+  return (
+    <DialogContent className={wide ? "p-0 sm:max-w-2xl" : "p-0 sm:max-w-xl"}>
+      <DialogHeader className="border-b border-border px-6 py-5 pr-14">
+        <DialogTitle>{title}</DialogTitle>
+        {description && <DialogDescription render={<div />}>{description}</DialogDescription>}
+      </DialogHeader>
+      <div className="min-h-0 overflow-y-auto px-6">{children}</div>
+    </DialogContent>
+  )
+}
+
+function ScreeningSummaryDialog({ summary, stageLabel }: { summary: string; stageLabel: string }) {
+  const title = `What the ${stageLabel.toLowerCase()} is screening for`
+  return (
+    <Dialog>
+      <DrillDownButton icon={<Target data-icon="inline-start" aria-hidden="true" />} title="What they're screening for" />
+      <DetailDialogContent title={title}>
+        <p className="py-5 text-sm leading-relaxed">{summary}</p>
+      </DetailDialogContent>
+    </Dialog>
   )
 }
 
@@ -80,32 +92,40 @@ function ScreeningChecklistDialog({ checklist }: { checklist: ChecklistItem[] })
     count: checklist.filter((item) => (tone.statuses as readonly CandidateStatus[]).includes(item.candidate_status)).length,
   }))
   const summary = counts.filter((tone) => tone.count > 0).map((tone) => `${tone.count} ${tone.label}`).join(" · ")
+  const met = counts[0].count
 
   return (
     <Dialog>
-      <DrillDownButton icon={<ClipboardCheck aria-hidden="true" className="size-4 text-primary" />} title="Screening checklist">
-        <span aria-hidden="true" className="flex h-1.5 w-full overflow-hidden rounded-full bg-muted">
-          {counts.map((tone) =>
-            tone.count ? <span key={tone.id} className={tone.bar} style={{ width: `${(tone.count / checklist.length) * 100}%` }} /> : null,
-          )}
-        </span>
-        <span className="flex flex-wrap gap-x-3 text-xs font-normal text-muted-foreground">
-          <span className="sr-only">{checklist.length} requirements: {summary}</span>
-          {counts.map((tone) =>
-            tone.count ? (
-              <span key={tone.id} aria-hidden="true">
-                <span className={`font-semibold ${tone.text}`}>{tone.count}</span> {tone.label}
-              </span>
-            ) : null,
-          )}
-        </span>
-      </DrillDownButton>
-      <DialogContent className="p-0 sm:max-w-2xl">
-        <DialogHeader className="border-b border-border px-6 py-5 pr-14">
-          <DialogTitle>Screening checklist</DialogTitle>
-          <DialogDescription>Requirements from the posting that could decide the call on their own. {summary}.</DialogDescription>
-        </DialogHeader>
-        <ul className="flex min-h-0 list-none flex-col divide-y divide-border overflow-y-auto p-0 px-6">
+      <DrillDownButton
+        icon={<ClipboardCheck data-icon="inline-start" aria-hidden="true" />}
+        title="Screening checklist"
+        meta={`${met}/${checklist.length} met`}
+      />
+      <DetailDialogContent
+        wide
+        title="Screening checklist"
+        description={
+          <div className="flex flex-col gap-3">
+            <p>Requirements from the posting that could decide the call on their own.</p>
+            <span aria-hidden="true" className="flex h-1.5 w-full overflow-hidden rounded-full bg-muted">
+              {counts.map((tone) =>
+                tone.count ? <span key={tone.id} className={tone.bar} style={{ width: `${(tone.count / checklist.length) * 100}%` }} /> : null,
+              )}
+            </span>
+            <p className="flex flex-wrap gap-x-3 text-xs">
+              <span className="sr-only">{checklist.length} requirements: {summary}</span>
+              {counts.map((tone) =>
+                tone.count ? (
+                  <span key={tone.id} aria-hidden="true">
+                    <span className={`font-semibold ${tone.text}`}>{tone.count}</span> {tone.label}
+                  </span>
+                ) : null,
+              )}
+            </p>
+          </div>
+        }
+      >
+        <ul className="flex list-none flex-col divide-y divide-border p-0">
           {checklist.map((item, itemIndex) => {
             const status = statusStyles[item.candidate_status]
             return (
@@ -122,7 +142,7 @@ function ScreeningChecklistDialog({ checklist }: { checklist: ChecklistItem[] })
             )
           })}
         </ul>
-      </DialogContent>
+      </DetailDialogContent>
     </Dialog>
   )
 }
@@ -130,17 +150,9 @@ function ScreeningChecklistDialog({ checklist }: { checklist: ChecklistItem[] })
 function RedFlagsDialog({ redFlags }: { redFlags: InterviewPrep["red_flags_to_prepare_for"] }) {
   return (
     <Dialog>
-      <DrillDownButton icon={<CircleAlert aria-hidden="true" className="size-4 text-warning" />} title="Red flags to prepare for">
-        <span className="line-clamp-1 text-xs font-normal text-muted-foreground">
-          <span className="font-semibold text-foreground">{redFlags.length}</span> {redFlags.length === 1 ? "topic" : "topics"}: {redFlags.map((flag) => flag.topic).join(", ")}
-        </span>
-      </DrillDownButton>
-      <DialogContent className="p-0 sm:max-w-xl">
-        <DialogHeader className="border-b border-border px-6 py-5 pr-14">
-          <DialogTitle>Red flags to prepare for</DialogTitle>
-          <DialogDescription>Parts of your background a recruiter may ask about, and how to address them briefly.</DialogDescription>
-        </DialogHeader>
-        <ul className="flex min-h-0 list-none flex-col divide-y divide-border overflow-y-auto p-0 px-6">
+      <DrillDownButton icon={<CircleAlert data-icon="inline-start" aria-hidden="true" />} title="Red flags to prepare for" meta={String(redFlags.length)} />
+      <DetailDialogContent title="Red flags to prepare for" description="Parts of your background a recruiter may ask about, and how to address them briefly.">
+        <ul className="flex list-none flex-col divide-y divide-border p-0">
           {redFlags.map((flag) => (
             <li key={flag.topic} className="py-4">
               <p className="text-sm font-medium">{flag.topic}</p>
@@ -148,7 +160,27 @@ function RedFlagsDialog({ redFlags }: { redFlags: InterviewPrep["red_flags_to_pr
             </li>
           ))}
         </ul>
-      </DialogContent>
+      </DetailDialogContent>
+    </Dialog>
+  )
+}
+
+function QuestionsToAskDialog({ questions }: { questions: string[] }) {
+  return (
+    <Dialog>
+      <DrillDownButton icon={<MessageCircleQuestion data-icon="inline-start" aria-hidden="true" />} title="Questions to ask them" meta={String(questions.length)} />
+      <DetailDialogContent title="Questions to ask them" description="Good questions for the end of the call, including what the posting leaves unclear.">
+        <ol className="flex list-none flex-col divide-y divide-border p-0">
+          {questions.map((question, questionIndex) => (
+            <li key={question} className="flex items-start gap-3 py-3.5 text-sm leading-relaxed">
+              <span aria-hidden="true" className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md bg-muted text-[11px] font-medium text-muted-foreground">
+                {questionIndex + 1}
+              </span>
+              {question}
+            </li>
+          ))}
+        </ol>
+      </DetailDialogContent>
     </Dialog>
   )
 }
@@ -324,18 +356,12 @@ export function StagePrepView({
 
   return (
     <div className="flex flex-col gap-4">
-      <Card className="border-border shadow-none">
-        <CardHeader className="gap-1.5 pb-3">
-          <CardTitle className="text-base">What this {stageLabel.toLowerCase()} is screening for</CardTitle>
-          <CardDescription className="text-sm leading-relaxed">{prep.summary}</CardDescription>
-        </CardHeader>
-        {(checklist.length > 0 || redFlags.length > 0) && (
-          <CardContent className="grid gap-2 sm:grid-cols-2">
-            {checklist.length > 0 && <ScreeningChecklistDialog checklist={checklist} />}
-            {redFlags.length > 0 && <RedFlagsDialog redFlags={redFlags} />}
-          </CardContent>
-        )}
-      </Card>
+      <div role="group" aria-label="Prep details" className="flex flex-wrap gap-2">
+        <ScreeningSummaryDialog summary={prep.summary} stageLabel={stageLabel} />
+        {checklist.length > 0 && <ScreeningChecklistDialog checklist={checklist} />}
+        {redFlags.length > 0 && <RedFlagsDialog redFlags={redFlags} />}
+        {prep.questions_to_ask_them.length > 0 && <QuestionsToAskDialog questions={prep.questions_to_ask_them} />}
+      </div>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(250px,0.82fr)_minmax(0,1.28fr)]">
         {/* On wide screens the list fills the row the question card sets, and scrolls within it */}
@@ -456,29 +482,6 @@ export function StagePrepView({
                   Next question <ArrowRight data-icon="inline-end" aria-hidden="true" />
                 </Button>
               </div>
-            </CardContent>
-          </Card>
-        )}
-      </div>
-
-      <div className="flex flex-col gap-4">
-        {prep.questions_to_ask_them.length > 0 && (
-          <Card className="border-border shadow-none">
-            <CardHeader className="pb-3">
-              <div className="flex items-center gap-2">
-                <MessageCircleQuestion aria-hidden="true" className="size-4 text-primary" />
-                <CardTitle className="text-base">Questions to ask them</CardTitle>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <ul className="flex list-none flex-col gap-2 p-0">
-                {prep.questions_to_ask_them.map((question) => (
-                  <li key={question} className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
-                    <span aria-hidden="true" className="mt-1.5 size-1 shrink-0 rounded-full bg-primary" />
-                    {question}
-                  </li>
-                ))}
-              </ul>
             </CardContent>
           </Card>
         )}
