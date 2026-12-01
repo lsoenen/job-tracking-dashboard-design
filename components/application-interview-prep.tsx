@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
-import { Textarea } from "@/components/ui/textarea"
+import { RichTextEditor } from "@/components/ui/rich-text-editor"
 import type { Application } from "@/lib/applications"
 import { getQuestionInterviewer, hasStructuredPrep, questionInterviewers, type QuestionInterviewerId } from "@/lib/interview-prep"
 import { flattenQuestions, normalizeInterviewPrep, type InterviewPrep } from "@/lib/prompts/interview/schema"
@@ -491,14 +491,12 @@ export function ApplicationInterviewPrep({ application }: { application: Applica
 
                 <FieldGroup className="mt-5">
                   <Field>
-                    <FieldLabel htmlFor="interview-answer-outline">Your answer outline</FieldLabel>
-                    <Textarea
-                      id="interview-answer-outline"
+                    <FieldLabel id="interview-answer-outline-label">Your answer outline</FieldLabel>
+                    <RichTextEditor
+                      labelledBy="interview-answer-outline-label"
                       value={notes[selectedIndex] ?? ""}
-                      onChange={(event) => setNotes((current) => ({ ...current, [selectedIndex]: event.target.value }))}
+                      onChange={(html) => setNotes((current) => ({ ...current, [selectedIndex]: html }))}
                       placeholder="Jot down a real example, the decision you made, and what changed."
-                      rows={5}
-                      maxLength={2000}
                     />
                     <FieldDescription role="status" className={saveState === "error" ? "text-destructive" : undefined}>
                       {saveState === "saving"

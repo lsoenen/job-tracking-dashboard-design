@@ -12,6 +12,7 @@ import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/compone
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { RichTextEditor } from "@/components/ui/rich-text-editor"
 import { Textarea } from "@/components/ui/textarea"
 import { interviewFormats } from "@/lib/interview-prep"
 import { flattenQuestions, type CandidateStatus, type ChecklistItem, type InterviewPrep } from "@/lib/prompts/interview/schema"
@@ -429,14 +430,12 @@ export function StagePrepView({
 
               <FieldGroup className="mt-5">
                 <Field>
-                  <FieldLabel htmlFor="interview-answer-outline">Your answer outline</FieldLabel>
-                  <Textarea
-                    id="interview-answer-outline"
+                  <FieldLabel id="interview-answer-outline-label">Your answer outline</FieldLabel>
+                  <RichTextEditor
+                    labelledBy="interview-answer-outline-label"
                     value={notes[index] ?? ""}
-                    onChange={(event) => onNotesChange(index, event.target.value)}
+                    onChange={(html) => onNotesChange(index, html)}
                     placeholder="Keep it short: the point you want to land and one real example."
-                    rows={8}
-                    maxLength={2000}
                   />
                   <FieldDescription role="status" className={saveState === "error" ? "text-destructive" : undefined}>
                     {saveState === "saving"
