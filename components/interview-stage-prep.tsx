@@ -38,7 +38,7 @@ const checklistTones = [
 function HoverDetail({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
   return (
     <Popover>
-      <PopoverTrigger openOnHover delay={100} render={<Button type="button" size="sm" variant="contrast" />}>
+      <PopoverTrigger openOnHover delay={100} render={<Button type="button" size="sm" variant="secondary" />}>
         {icon}
         {label}
       </PopoverTrigger>
@@ -53,7 +53,7 @@ function HoverDetail({ icon, label, children }: { icon: ReactNode; label: string
 /** A compact button that opens a dialog with the full detail */
 function DrillDownButton({ icon, title, meta }: { icon: ReactNode; title: string; meta?: string }) {
   return (
-    <DialogTrigger render={<Button type="button" size="sm" variant="contrast" />}>
+    <DialogTrigger render={<Button type="button" size="sm" variant="secondary" />}>
       {icon}
       {title}
       {meta && <span className="font-normal text-muted-foreground">{meta}</span>}
