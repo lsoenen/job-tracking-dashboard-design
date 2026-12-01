@@ -3,7 +3,7 @@
 import { createContext, useContext, useState, type ReactNode } from "react"
 
 import { squareProfilePhoto } from "@/lib/avatar-image"
-import { avatarLinkLifetime, profileColumns, profileFromRow, profileToRow, type ProfileRow, type UserData } from "@/lib/data"
+import { avatarLinkLifetime, profileColumns, profileFromRow, profileToRow, screeningDetailsToRow, type ProfileRow, type UserData } from "@/lib/data"
 import type { JobProfile } from "@/lib/job-profile"
 import { createClient } from "@/lib/supabase/client"
 
@@ -153,8 +153,25 @@ export function JobProfileProvider({
       await supabase.storage.from("resumes").remove([profile.resume.path])
     }
 
-    setProfile(profileFromRow(data as ProfileRow))
-    return null
+    // Saved separately so the rest of the profile still saves before the screening details migration has run
+    const screening = screeningDetailsToRow(nextProfile)
+    const screeningChanged =
+      screening.work_authorization !== profile.workAuthorization || screening.availability !== profile.availability
+    let screeningFailed = false
+    if (screeningChanged) {
+      const { error: screeningError } = await supabase.from("profiles").update(screening).eq("id", userId)
+      if (screeningError) {
+        console.error("Screening details save failed:", screeningError.message)
+        screeningFailed = true
+      }
+    }
+
+    setProfile({
+      ...profileFromRow(data as ProfileRow),
+      workAuthorization: screeningFailed ? profile.workAuthorization : screening.work_authorization,
+      availability: screeningFailed ? profile.availability : screening.availability,
+    })
+    return screeningFailed ? "Your work authorization and availability couldn't be saved. Please try again." : null
   }
 
   async function getResumeUrl() {

@@ -56,6 +56,18 @@ export const applicationColumns =
 export const profileColumns =
   "full_name, headline, location, years_experience, skills, background, weekly_application_goal, resume_path, resume_name, resume_size_bytes, resume_updated_at, cover_letter_path, cover_letter_name, cover_letter_size_bytes, cover_letter_updated_at"
 
+/** Screening details, queried apart from profileColumns so the app still works before that migration has run */
+export const screeningDetailsColumns = "work_authorization, availability"
+
+export type ScreeningDetailsRow = { work_authorization: string | null; availability: string | null }
+
+export function screeningDetailsToRow(profile: Pick<JobProfile, "workAuthorization" | "availability">) {
+  return {
+    work_authorization: profile.workAuthorization.trim().slice(0, 200),
+    availability: profile.availability.trim().slice(0, 200),
+  }
+}
+
 /** Profile photos live in the private "avatars" bucket; links to them expire after this many seconds */
 export const avatarLinkLifetime = 60 * 60 * 24
 
@@ -133,6 +145,9 @@ export function profileFromRow(row: ProfileRow | null): JobProfile {
     skills: row?.skills ?? "",
     background: row?.background ?? "",
     weeklyApplicationGoal: row?.weekly_application_goal ?? 5,
+    // Loaded separately (screeningDetailsColumns), so the profile still loads before that migration has run
+    workAuthorization: "",
+    availability: "",
     resume: attachmentFrom(row?.resume_path, row?.resume_name, row?.resume_size_bytes, row?.resume_updated_at),
     coverLetter: attachmentFrom(row?.cover_letter_path, row?.cover_letter_name, row?.cover_letter_size_bytes, row?.cover_letter_updated_at),
   }
@@ -203,6 +218,9 @@ export async function loadUserData(supabase: SupabaseClient): Promise<UserData |
     // Kept apart from the profile query so the app still works before the profile photo migration has run
     supabase.from("profiles").select("avatar_path").eq("id", claims.sub).maybeSingle(),
   ])
+  // Kept apart for the same reason: the app still works before the screening details migration has run
+  const screeningResult = await supabase.from("profiles").select(screeningDetailsColumns).eq("id", claims.sub).maybeSingle()
+  const screening = screeningResult.data as ScreeningDetailsRow | null
   // Kept apart for the same reason: the app still works before the interview date migration has run
   const interviewResult = await supabase.from("applications").select("id, interview_at").not("interview_at", "is", null)
   const interviewDates = new Map(
@@ -249,7 +267,11 @@ export async function loadUserData(supabase: SupabaseClient): Promise<UserData |
   return {
     userId: claims.sub,
     email: typeof claims.email === "string" ? claims.email : "",
-    profile: profileFromRow(profileResult.data as ProfileRow | null),
+    profile: {
+      ...profileFromRow(profileResult.data as ProfileRow | null),
+      workAuthorization: screening?.work_authorization ?? "",
+      availability: screening?.availability ?? "",
+    },
     avatar,
     applications: ((applicationsResult.data ?? []) as ApplicationRow[]).map((row) => ({
       ...applicationFromRow(row),

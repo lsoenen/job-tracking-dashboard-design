@@ -84,6 +84,27 @@ export function JobProfileForm({ profile, onChange }: JobProfileFormProps) {
                 onChange={(event) => onChange({ weeklyApplicationGoal: Number(event.currentTarget.value) || 0 })}
               />
             </Field>
+            <Field>
+              <FieldLabel htmlFor="profile-work-authorization">Work authorization</FieldLabel>
+              <Input
+                id="profile-work-authorization"
+                maxLength={200}
+                placeholder="e.g. US citizen, or needs sponsorship"
+                value={profile.workAuthorization}
+                onChange={(event) => onChange({ workAuthorization: event.currentTarget.value })}
+              />
+              <FieldDescription>Used to prepare you for recruiter screens.</FieldDescription>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="profile-availability">Notice period or availability</FieldLabel>
+              <Input
+                id="profile-availability"
+                maxLength={200}
+                placeholder="e.g. Two weeks' notice"
+                value={profile.availability}
+                onChange={(event) => onChange({ availability: event.currentTarget.value })}
+              />
+            </Field>
           </div>
           <Field>
             <FieldLabel htmlFor="profile-skills">Skills</FieldLabel>

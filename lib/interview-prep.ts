@@ -195,6 +195,19 @@ export const questionInterviewers = [
 
 export type QuestionInterviewerId = (typeof questionInterviewers)[number]["id"]
 
+/**
+ * Interviewers whose prep comes from a stage prompt in lib/prompts/interview (screening
+ * checklist, grouped questions, red flags…). The others use the simpler question set.
+ */
+export const structuredPrepStages: readonly QuestionInterviewerId[] = ["recruiter"]
+
+export function hasStructuredPrep(id: QuestionInterviewerId) {
+  return structuredPrepStages.includes(id)
+}
+
+/** Ways an interview can happen, for the prep's "Format" detail */
+export const interviewFormats = ["Phone", "Video", "In person"] as const
+
 export function getQuestionInterviewer(id: unknown) {
   return questionInterviewers.find((interviewer) => interviewer.id === id)
 }

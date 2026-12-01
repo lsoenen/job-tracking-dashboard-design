@@ -27,6 +27,10 @@ export type JobProfile = {
   skills: string
   background: string
   weeklyApplicationGoal: number
+  /** e.g. "US citizen" or "Needs H-1B sponsorship". Loaded and saved apart from the other profile columns. */
+  workAuthorization: string
+  /** Notice period or start date, e.g. "Two weeks' notice" */
+  availability: string
   resume: ResumeAttachment | null
   /** A sample cover letter (.docx) whose voice and design generated letters follow */
   coverLetter: ResumeAttachment | null

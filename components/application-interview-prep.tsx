@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { ArrowRight, Check, LoaderCircle, MessageSquareText, RotateCw, Sparkles } from "lucide-react"
 
+import { InterviewCallDetailsCard, StagePrepView, type InterviewCallDetails } from "@/components/interview-stage-prep"
 import { useJobProfile } from "@/components/job-profile-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -11,7 +12,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Textarea } from "@/components/ui/textarea"
 import type { Application } from "@/lib/applications"
-import { getQuestionInterviewer, questionInterviewers, type QuestionInterviewerId } from "@/lib/interview-prep"
+import { getQuestionInterviewer, hasStructuredPrep, questionInterviewers, type QuestionInterviewerId } from "@/lib/interview-prep"
+import { flattenQuestions, normalizeInterviewPrep, type InterviewPrep } from "@/lib/prompts/interview/schema"
 import { createClient } from "@/lib/supabase/client"
 
 type PreparedQuestion = {
@@ -20,48 +22,102 @@ type PreparedQuestion = {
   answerFocus: string[]
 }
 
-/** One interviewer's generated questions, plus the progress made on them */
-type QuestionSet = {
-  questions: PreparedQuestion[]
+/** Progress on a set of questions, kept by question index */
+type Progress = {
   selectedIndex: number
   notes: Record<number, string>
   practiced: number[]
 }
 
-type QuestionSets = Partial<Record<QuestionInterviewerId, QuestionSet>>
+/** One interviewer's generated questions (the original, simpler format) */
+type QuestionSet = Progress & {
+  questions: PreparedQuestion[]
+}
+
+/** Prep from a stage prompt in lib/prompts/interview (checklist, grouped questions, red flags…) */
+type StructuredSet = Progress & {
+  version: 2
+  prep: InterviewPrep
+  generatedAt: string
+  /** Prompt variables that were sent as "Unknown" */
+  missing: string[]
+}
+
+type PrepSet = QuestionSet | StructuredSet
+
+type QuestionSets = Partial<Record<QuestionInterviewerId, PrepSet>>
 
 /** Saved as the "interview-prep" row in application_materials */
-type SavedInterviewPrep = { sets: QuestionSets; interviewer: QuestionInterviewerId }
+type SavedInterviewPrep = { sets: QuestionSets; interviewer: QuestionInterviewerId; details?: InterviewCallDetails }
+
+const emptyDetails: InterviewCallDetails = { format: "", notes: "" }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
-/** Reads saved prep defensively, keeping only well-formed sets for known interviewers */
+function isStructured(set: PrepSet | undefined): set is StructuredSet {
+  return Boolean(set && "version" in set && set.version === 2)
+}
+
+/** Saved progress, with indexes checked against how many questions there are */
+function readProgress(set: Record<string, unknown>, count: number): Progress {
+  const notes = isRecord(set.notes)
+    ? Object.fromEntries(
+        Object.entries(set.notes)
+          .filter(([key, value]) => typeof value === "string" && Number(key) < count)
+          .map(([key, value]) => [Number(key), value as string]),
+      )
+    : {}
+  const practiced = Array.isArray(set.practiced)
+    ? set.practiced.filter((index): index is number => Number.isInteger(index) && index >= 0 && index < count)
+    : []
+  const selectedIndex = typeof set.selectedIndex === "number" && set.selectedIndex >= 0 && set.selectedIndex < count ? set.selectedIndex : 0
+  return { notes, practiced, selectedIndex }
+}
+
+/**
+ * Reads saved prep defensively, keeping only well-formed sets for known interviewers.
+ * Older saves (the original question format) still load as they were.
+ */
 function readSavedPrep(content: unknown): SavedInterviewPrep | null {
   if (!isRecord(content) || !isRecord(content.sets)) return null
   const sets: QuestionSets = {}
 
   for (const option of questionInterviewers) {
     const set = content.sets[option.id]
-    if (!isRecord(set) || !Array.isArray(set.questions) || set.questions.length === 0) continue
+    if (!isRecord(set)) continue
+
+    if (set.version === 2) {
+      const prep = normalizeInterviewPrep(set.prep)
+      if (!prep) continue
+      sets[option.id] = {
+        version: 2,
+        prep,
+        generatedAt: typeof set.generatedAt === "string" ? set.generatedAt : "",
+        missing: Array.isArray(set.missing) ? set.missing.filter((item): item is string => typeof item === "string") : [],
+        ...readProgress(set, flattenQuestions(prep).length),
+      }
+      continue
+    }
+
+    if (!Array.isArray(set.questions) || set.questions.length === 0) continue
     const questions = set.questions.filter(
       (item): item is PreparedQuestion =>
         isRecord(item) && typeof item.question === "string" && typeof item.why === "string" && Array.isArray(item.answerFocus),
     )
     if (!questions.length) continue
-    const notes = isRecord(set.notes)
-      ? Object.fromEntries(Object.entries(set.notes).filter(([, value]) => typeof value === "string").map(([key, value]) => [Number(key), value as string]))
-      : {}
-    const practiced = Array.isArray(set.practiced)
-      ? set.practiced.filter((index): index is number => Number.isInteger(index) && index >= 0 && index < questions.length)
-      : []
-    const selectedIndex = typeof set.selectedIndex === "number" && set.selectedIndex >= 0 && set.selectedIndex < questions.length ? set.selectedIndex : 0
-    sets[option.id] = { questions, notes, practiced, selectedIndex }
+    sets[option.id] = { questions, ...readProgress(set, questions.length) }
   }
 
   const interviewer = getQuestionInterviewer(content.interviewer)?.id ?? (Object.keys(sets)[0] as QuestionInterviewerId | undefined) ?? "hiring-manager"
-  return { sets, interviewer }
+  const details = isRecord(content.details)
+    ? {
+        format: typeof content.details.format === "string" ? content.details.format : "",
+        notes: typeof content.details.notes === "string" ? content.details.notes : "",
+      }
+    : emptyDetails
+  return { sets, interviewer, details }
 }
 
 export function ApplicationInterviewPrep({ application }: { application: Application }) {
@@ -69,6 +125,7 @@ export function ApplicationInterviewPrep({ application }: { application: Applica
   // Each interviewer keeps its own set, so switching roles never loses work
   const [sets, setSets] = useState<QuestionSets>({})
   const [interviewerId, setInterviewerId] = useState<QuestionInterviewerId>("hiring-manager")
+  const [callDetails, setCallDetails] = useState<InterviewCallDetails>(emptyDetails)
   const [generatingId, setGeneratingId] = useState<QuestionInterviewerId | null>(null)
   const [error, setError] = useState("")
   const [loadState, setLoadState] = useState<"loading" | "ready">("loading")
@@ -94,6 +151,7 @@ export function ApplicationInterviewPrep({ application }: { application: Applica
         const saved = readSavedPrep(data?.content)
         skipNextSave.current = true
         setSets(saved?.sets ?? {})
+        setCallDetails(saved?.details ?? emptyDetails)
         if (saved) setInterviewerId(saved.interviewer)
         setLoadState("ready")
       })
@@ -111,7 +169,7 @@ export function ApplicationInterviewPrep({ application }: { application: Applica
       return
     }
 
-    const content: SavedInterviewPrep = { sets, interviewer: interviewerId }
+    const content: SavedInterviewPrep = { sets, interviewer: interviewerId, details: callDetails }
     const save = async () => {
       pendingSave.current = null
       setSaveState("saving")
@@ -129,7 +187,7 @@ export function ApplicationInterviewPrep({ application }: { application: Applica
     pendingSave.current = save
     const timer = setTimeout(() => void save(), 800)
     return () => clearTimeout(timer)
-  }, [sets, interviewerId, loadState, application.id])
+  }, [sets, interviewerId, callDetails, loadState, application.id])
 
   // Don't drop a change that was still waiting to save when leaving the tab or page
   useEffect(() => {
@@ -143,8 +201,11 @@ export function ApplicationInterviewPrep({ application }: { application: Applica
 
   const interviewer = getQuestionInterviewer(interviewerId) ?? questionInterviewers[1]
   const activeSet = sets[interviewerId]
+  const usesStructuredPrep = hasStructuredPrep(interviewerId)
+  const structuredSet = isStructured(activeSet) ? activeSet : undefined
+  const legacySet = activeSet && !isStructured(activeSet) ? activeSet : undefined
   const hasAnySet = Object.keys(sets).length > 0
-  const questions = activeSet?.questions ?? []
+  const questions = legacySet?.questions ?? []
   const selectedIndex = activeSet?.selectedIndex ?? 0
   const notes = activeSet?.notes ?? {}
   const practiced = activeSet?.practiced ?? []
@@ -153,7 +214,7 @@ export function ApplicationInterviewPrep({ application }: { application: Applica
   const selectedQuestion = questions[selectedIndex]
   const isPracticed = practiced.includes(selectedIndex)
 
-  function updateActiveSet(update: (set: QuestionSet) => Partial<QuestionSet>) {
+  function updateActiveSet(update: (set: Progress) => Partial<Progress>) {
     setSets((current) => {
       const set = current[interviewerId]
       return set ? { ...current, [interviewerId]: { ...set, ...update(set) } } : current
@@ -172,6 +233,8 @@ export function ApplicationInterviewPrep({ application }: { application: Applica
   }
 
   async function generateQuestions() {
+    if (hasStructuredPrep(interviewerId)) return generateStagePrep()
+
     // Results land on the role they were requested for, even if the person switches meanwhile
     const requestedId = interviewerId
     setGeneratingId(requestedId)
@@ -214,12 +277,57 @@ export function ApplicationInterviewPrep({ application }: { application: Applica
     }
   }
 
+  /** Prep from the stage's prompt file. A failed or unusable reply leaves any earlier prep in place. */
+  async function generateStagePrep() {
+    const requestedId = interviewerId
+    setGeneratingId(requestedId)
+    setError("")
+
+    try {
+      const response = await fetch("/api/interview-prep", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          applicationId: application.id,
+          stage: requestedId,
+          format: callDetails.format,
+          notes: callDetails.notes,
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        }),
+      })
+      const result: unknown = await response.json().catch(() => null)
+      const prep = isRecord(result) ? normalizeInterviewPrep(result.prep) : null
+
+      if (!response.ok || !prep || !isRecord(result)) {
+        const message = isRecord(result) && typeof result.error === "string" ? result.error : ""
+        throw new Error(message || "Could not prepare this interview. Please try again.")
+      }
+
+      setSets((current) => ({
+        ...current,
+        [requestedId]: {
+          version: 2,
+          prep,
+          generatedAt: typeof result.generatedAt === "string" ? result.generatedAt : new Date().toISOString(),
+          missing: Array.isArray(result.missing) ? result.missing.filter((item): item is string => typeof item === "string") : [],
+          selectedIndex: 0,
+          notes: {},
+          practiced: [],
+        },
+      }))
+    } catch (generationError) {
+      setError(generationError instanceof Error ? generationError.message : "Could not prepare this interview. Please try again.")
+    } finally {
+      setGeneratingId(null)
+    }
+  }
+
   function togglePracticed() {
-    setPracticed((current) =>
-      current.includes(selectedIndex)
-        ? current.filter((index) => index !== selectedIndex)
-        : [...current, selectedIndex],
-    )
+    togglePracticedAt(selectedIndex)
+  }
+
+  function togglePracticedAt(index: number) {
+    setPracticed((current) => (current.includes(index) ? current.filter((item) => item !== index) : [...current, index]))
   }
 
   return (
@@ -249,14 +357,16 @@ export function ApplicationInterviewPrep({ application }: { application: Applica
             })}
           </div>
         </div>
-        {questions.length > 0 && (
+        {activeSet && (
           <Button type="button" variant="outline" onClick={generateQuestions} disabled={isGenerating} className="w-full shrink-0 sm:w-auto">
             {isGeneratingThis ? (
               <LoaderCircle aria-hidden="true" data-icon="inline-start" className="animate-spin" />
             ) : (
               <RotateCw aria-hidden="true" data-icon="inline-start" />
             )}
-            {isGeneratingThis ? "Building your question set" : "Refresh question set"}
+            {isGeneratingThis
+              ? usesStructuredPrep ? "Preparing your screen" : "Building your question set"
+              : usesStructuredPrep ? "Regenerate prep" : "Refresh question set"}
           </Button>
         )}
       </div>
@@ -270,6 +380,22 @@ export function ApplicationInterviewPrep({ application }: { application: Applica
 
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
+      {usesStructuredPrep && loadState === "ready" && (
+        <InterviewCallDetailsCard details={callDetails} onChange={setCallDetails} missing={structuredSet?.missing} />
+      )}
+
+      {usesStructuredPrep && legacySet && loadState === "ready" && (
+        <div className="flex flex-col gap-3 rounded-lg border border-border bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-muted-foreground">
+            There's a fuller {interviewer.label.toLowerCase()} prep now, with a screening checklist, the source of each question, and compensation advice. Regenerating replaces these questions and their notes.
+          </p>
+          <Button type="button" size="sm" onClick={generateQuestions} disabled={isGenerating} className="shrink-0">
+            {isGeneratingThis ? <LoaderCircle aria-hidden="true" data-icon="inline-start" className="animate-spin" /> : <Sparkles aria-hidden="true" data-icon="inline-start" />}
+            {isGeneratingThis ? "Preparing your screen" : "Use the new prep"}
+          </Button>
+        </div>
+      )}
+
       {loadState === "loading" ? (
         <Card className="border-border shadow-none">
           <CardContent role="status" className="flex min-h-64 items-center justify-center gap-2 text-sm text-muted-foreground">
@@ -277,6 +403,19 @@ export function ApplicationInterviewPrep({ application }: { application: Applica
             Loading your interview prep
           </CardContent>
         </Card>
+      ) : structuredSet ? (
+        <StagePrepView
+          prep={structuredSet.prep}
+          stageLabel={interviewer.label}
+          companyName={application.company}
+          selectedIndex={structuredSet.selectedIndex}
+          notes={structuredSet.notes}
+          practiced={structuredSet.practiced}
+          saveState={saveState}
+          onSelect={setSelectedIndex}
+          onNotesChange={(index, value) => setNotes((current) => ({ ...current, [index]: value }))}
+          onTogglePracticed={togglePracticedAt}
+        />
       ) : questions.length ? (
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(250px,0.82fr)_minmax(0,1.28fr)]">
           <Card className="border-border shadow-none">
@@ -399,16 +538,20 @@ export function ApplicationInterviewPrep({ application }: { application: Applica
               <MessageSquareText className="size-5" />
             </span>
             <h3 className="mt-4 text-base font-semibold">
-              {hasAnySet ? `Prepare for the ${interviewer.label.toLowerCase()}` : "A smarter practice set starts with this role"}
+              {hasAnySet || usesStructuredPrep ? `Prepare for the ${interviewer.label.toLowerCase()}` : "A smarter practice set starts with this role"}
             </h3>
             <p className="mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
-              {hasAnySet
-                ? `Generate the questions a ${interviewer.label.toLowerCase()} would likely ask, what each one is testing, and a few answer angles.`
-                : "Pick who you're meeting, then generate the questions they'd likely ask, what each one is testing, and a few answer angles based on the position and your profile."}
+              {usesStructuredPrep
+                ? "Get a screening checklist from the posting's requirements, the questions they're most likely to ask and why, compensation advice, and the parts of your background to be ready for. This takes about a minute."
+                : hasAnySet
+                  ? `Generate the questions a ${interviewer.label.toLowerCase()} would likely ask, what each one is testing, and a few answer angles.`
+                  : "Pick who you're meeting, then generate the questions they'd likely ask, what each one is testing, and a few answer angles based on the position and your profile."}
             </p>
             <Button type="button" onClick={generateQuestions} disabled={isGenerating} className="mt-5">
               {isGeneratingThis ? <LoaderCircle aria-hidden="true" data-icon="inline-start" className="animate-spin" /> : <Sparkles aria-hidden="true" data-icon="inline-start" />}
-              {isGeneratingThis ? "Building your question set" : `Generate ${interviewer.label.toLowerCase()} questions`}
+              {isGeneratingThis
+                ? usesStructuredPrep ? "Preparing your screen" : "Building your question set"
+                : usesStructuredPrep ? `Prepare for the ${interviewer.label.toLowerCase()} screen` : `Generate ${interviewer.label.toLowerCase()} questions`}
             </Button>
           </CardContent>
         </Card>
