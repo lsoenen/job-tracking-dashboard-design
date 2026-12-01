@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { ArrowRight, Check, LoaderCircle, MessageSquareText, RotateCw, Sparkles } from "lucide-react"
 
-import { InterviewCallDetailsCard, StagePrepView, type InterviewCallDetails } from "@/components/interview-stage-prep"
+// InterviewCallDetailsCard (format, notes, work authorization, availability) is hidden for now
+import { StagePrepView, type InterviewCallDetails } from "@/components/interview-stage-prep"
 import { useJobProfile } from "@/components/job-profile-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -379,10 +380,6 @@ export function ApplicationInterviewPrep({ application }: { application: Applica
       </div>
 
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-
-      {usesStructuredPrep && loadState === "ready" && (
-        <InterviewCallDetailsCard details={callDetails} onChange={setCallDetails} missing={structuredSet?.missing} />
-      )}
 
       {usesStructuredPrep && legacySet && loadState === "ready" && (
         <div className="flex flex-col gap-3 rounded-lg border border-border bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-between">

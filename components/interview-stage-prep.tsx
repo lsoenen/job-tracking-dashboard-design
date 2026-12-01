@@ -1,18 +1,19 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import Link from "next/link"
-import { ArrowRight, Check, CircleAlert, ClipboardCheck, DollarSign, MessageCircleQuestion, Quote } from "lucide-react"
+import { ArrowRight, Check, ChevronRight, CircleAlert, ClipboardCheck, MessageCircleQuestion, Quote } from "lucide-react"
 
 import { useJobProfile } from "@/components/job-profile-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { interviewFormats } from "@/lib/interview-prep"
-import { flattenQuestions, type CandidateStatus, type InterviewPrep } from "@/lib/prompts/interview/schema"
+import { flattenQuestions, type CandidateStatus, type ChecklistItem, type InterviewPrep } from "@/lib/prompts/interview/schema"
 
 /** Per-application details the person adds before generating, saved with the prep */
 export type InterviewCallDetails = { format: string; notes: string }
@@ -22,6 +23,116 @@ const statusStyles: Record<CandidateStatus, { label: string; className: string }
   partially_meets: { label: "Partially meets", className: "border-warning/20 bg-warning/5 text-warning" },
   unclear: { label: "Unclear", className: "border-warning/20 bg-warning/5 text-warning" },
   does_not_meet: { label: "Doesn't meet", className: "border-destructive/20 bg-destructive/5 text-destructive" },
+}
+
+/** The checklist rolled up by color: green (meets), yellow (partial or unclear), red (doesn't meet) */
+const checklistTones = [
+  { id: "met", label: "met", statuses: ["meets"], bar: "bg-success", text: "text-success" },
+  { id: "check", label: "to clarify", statuses: ["partially_meets", "unclear"], bar: "bg-warning", text: "text-warning" },
+  { id: "gap", label: "not met", statuses: ["does_not_meet"], bar: "bg-destructive", text: "text-destructive" },
+] as const
+
+/** A button-sized summary that opens a dialog with the full detail */
+function DrillDownButton({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
+  return (
+    <DialogTrigger
+      render={
+        <Button
+          type="button"
+          variant="outline"
+          className="h-auto w-full items-center justify-between gap-3 whitespace-normal px-3 py-2.5 text-left"
+        />
+      }
+    >
+      <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <span className="flex items-center gap-2 text-sm font-medium">
+          {icon}
+          {title}
+        </span>
+        {children}
+      </span>
+      <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+    </DialogTrigger>
+  )
+}
+
+function ScreeningChecklistDialog({ checklist }: { checklist: ChecklistItem[] }) {
+  const counts = checklistTones.map((tone) => ({
+    ...tone,
+    count: checklist.filter((item) => (tone.statuses as readonly CandidateStatus[]).includes(item.candidate_status)).length,
+  }))
+  const summary = counts.filter((tone) => tone.count > 0).map((tone) => `${tone.count} ${tone.label}`).join(" · ")
+
+  return (
+    <Dialog>
+      <DrillDownButton icon={<ClipboardCheck aria-hidden="true" className="size-4 text-primary" />} title="Screening checklist">
+        <span aria-hidden="true" className="flex h-1.5 w-full overflow-hidden rounded-full bg-muted">
+          {counts.map((tone) =>
+            tone.count ? <span key={tone.id} className={tone.bar} style={{ width: `${(tone.count / checklist.length) * 100}%` }} /> : null,
+          )}
+        </span>
+        <span className="flex flex-wrap gap-x-3 text-xs font-normal text-muted-foreground">
+          <span className="sr-only">{checklist.length} requirements: {summary}</span>
+          {counts.map((tone) =>
+            tone.count ? (
+              <span key={tone.id} aria-hidden="true">
+                <span className={`font-semibold ${tone.text}`}>{tone.count}</span> {tone.label}
+              </span>
+            ) : null,
+          )}
+        </span>
+      </DrillDownButton>
+      <DialogContent className="p-0 sm:max-w-2xl">
+        <DialogHeader className="border-b border-border px-6 py-5 pr-14">
+          <DialogTitle>Screening checklist</DialogTitle>
+          <DialogDescription>Requirements from the posting that could decide the call on their own. {summary}.</DialogDescription>
+        </DialogHeader>
+        <ul className="flex min-h-0 list-none flex-col divide-y divide-border overflow-y-auto p-0 px-6">
+          {checklist.map((item, itemIndex) => {
+            const status = statusStyles[item.candidate_status]
+            return (
+              <li key={`${item.requirement}-${itemIndex}`} className="flex flex-col gap-2 py-4 sm:flex-row sm:gap-4">
+                <div className="sm:w-32 sm:shrink-0">
+                  <Badge variant="outline" className={status.className}>{status.label}</Badge>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium">{item.requirement}</p>
+                  {item.source && <p className="mt-1 text-xs italic text-muted-foreground">“{item.source}”</p>}
+                  {item.talking_point && <p className="mt-2 text-xs leading-relaxed">{item.talking_point}</p>}
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function RedFlagsDialog({ redFlags }: { redFlags: InterviewPrep["red_flags_to_prepare_for"] }) {
+  return (
+    <Dialog>
+      <DrillDownButton icon={<CircleAlert aria-hidden="true" className="size-4 text-warning" />} title="Red flags to prepare for">
+        <span className="line-clamp-1 text-xs font-normal text-muted-foreground">
+          <span className="font-semibold text-foreground">{redFlags.length}</span> {redFlags.length === 1 ? "topic" : "topics"}: {redFlags.map((flag) => flag.topic).join(", ")}
+        </span>
+      </DrillDownButton>
+      <DialogContent className="p-0 sm:max-w-xl">
+        <DialogHeader className="border-b border-border px-6 py-5 pr-14">
+          <DialogTitle>Red flags to prepare for</DialogTitle>
+          <DialogDescription>Parts of your background a recruiter may ask about, and how to address them briefly.</DialogDescription>
+        </DialogHeader>
+        <ul className="flex min-h-0 list-none flex-col divide-y divide-border overflow-y-auto p-0 px-6">
+          {redFlags.map((flag) => (
+            <li key={flag.topic} className="py-4">
+              <p className="text-sm font-medium">{flag.topic}</p>
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{flag.approach}</p>
+            </li>
+          ))}
+        </ul>
+      </DialogContent>
+    </Dialog>
+  )
 }
 
 /** Friendly names for prompt variables that came back empty */
@@ -178,45 +289,23 @@ export function StagePrepView({
   const isPracticed = practiced.includes(index)
   let position = 0
 
+  const checklist = prep.screening_checklist ?? []
+  const redFlags = prep.red_flags_to_prepare_for
+
   return (
     <div className="flex flex-col gap-4">
       <Card className="border-border shadow-none">
-        <CardHeader>
+        <CardHeader className="gap-1.5 pb-3">
           <CardTitle className="text-base">What this {stageLabel.toLowerCase()} is screening for</CardTitle>
           <CardDescription className="text-sm leading-relaxed">{prep.summary}</CardDescription>
         </CardHeader>
-      </Card>
-
-      {prep.screening_checklist && prep.screening_checklist.length > 0 && (
-        <Card className="border-border shadow-none">
-          <CardHeader className="pb-3">
-            <div className="flex items-center gap-2">
-              <ClipboardCheck aria-hidden="true" className="size-4 text-primary" />
-              <CardTitle className="text-base">Screening checklist</CardTitle>
-            </div>
-            <CardDescription>Requirements from the posting that could decide the call on their own.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ul className="flex list-none flex-col divide-y divide-border p-0">
-              {prep.screening_checklist.map((item, itemIndex) => {
-                const status = statusStyles[item.candidate_status]
-                return (
-                  <li key={`${item.requirement}-${itemIndex}`} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:gap-4">
-                    <div className="sm:w-32 sm:shrink-0">
-                      <Badge variant="outline" className={status.className}>{status.label}</Badge>
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium">{item.requirement}</p>
-                      {item.source && <p className="mt-1 text-xs italic text-muted-foreground">“{item.source}”</p>}
-                      {item.talking_point && <p className="mt-2 text-xs leading-relaxed">{item.talking_point}</p>}
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
+        {(checklist.length > 0 || redFlags.length > 0) && (
+          <CardContent className="grid gap-2 sm:grid-cols-2">
+            {checklist.length > 0 && <ScreeningChecklistDialog checklist={checklist} />}
+            {redFlags.length > 0 && <RedFlagsDialog redFlags={redFlags} />}
           </CardContent>
-        </Card>
-      )}
+        )}
+      </Card>
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(250px,0.82fr)_minmax(0,1.28fr)]">
         <Card className="border-border shadow-none">
@@ -347,52 +436,7 @@ export function StagePrepView({
         )}
       </div>
 
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        {prep.compensation_guidance && (
-          <Card className="border-border shadow-none">
-            <CardHeader className="pb-3">
-              <div className="flex items-center gap-2">
-                <DollarSign aria-hidden="true" className="size-4 text-primary" />
-                <CardTitle className="text-base">Compensation</CardTitle>
-              </div>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-3">
-              {prep.compensation_guidance.posted_ranges.length > 0 ? (
-                <ul className="flex list-none flex-col gap-1.5 p-0">
-                  {prep.compensation_guidance.posted_ranges.map((range) => (
-                    <li key={range} className="text-sm font-medium">{range}</li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-xs text-muted-foreground">The posting doesn't list a pay range.</p>
-              )}
-              <p className="text-xs leading-relaxed text-muted-foreground">{prep.compensation_guidance.suggested_approach}</p>
-            </CardContent>
-          </Card>
-        )}
-
-        {prep.red_flags_to_prepare_for.length > 0 && (
-          <Card className="border-border shadow-none">
-            <CardHeader className="pb-3">
-              <div className="flex items-center gap-2">
-                <CircleAlert aria-hidden="true" className="size-4 text-warning" />
-                <CardTitle className="text-base">Red flags to prepare for</CardTitle>
-              </div>
-              <CardDescription>Parts of your background a recruiter may ask about.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <ul className="flex list-none flex-col gap-3 p-0">
-                {prep.red_flags_to_prepare_for.map((flag) => (
-                  <li key={flag.topic}>
-                    <p className="text-sm font-medium">{flag.topic}</p>
-                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{flag.approach}</p>
-                  </li>
-                ))}
-              </ul>
-            </CardContent>
-          </Card>
-        )}
-
+      <div className="flex flex-col gap-4">
         {prep.questions_to_ask_them.length > 0 && (
           <Card className="border-border shadow-none">
             <CardHeader className="pb-3">
