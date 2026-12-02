@@ -1,6 +1,8 @@
 // Everything about a job beyond what the tracker table shows. Stored as one JSON
 // object on the application (applications.details), so fields can be added freely.
 
+import type { PostingAnnotation } from "@/lib/posting-annotations"
+
 export const workArrangements = ["Remote", "Hybrid", "On-site"] as const
 export const employmentTypes = ["Full-time", "Part-time", "Contract", "Contract-to-hire", "Internship", "Freelance"] as const
 export const companyStages = ["Early-stage startup", "Growth-stage", "Late-stage private", "Public", "Agency", "Nonprofit", "Government"] as const
@@ -45,6 +47,8 @@ export type JobDetails = {
   custom?: CustomField[]
   /** The full posting text, saved by "Import posting" (used for networking suggestions and fill-ins) */
   postingText?: string
+  /** Highlights and bold marks on the posting, anchored by quote so they survive small edits */
+  postingAnnotations?: PostingAnnotation[]
 }
 
 export const excitementLabels = ["", "Not really", "Lukewarm", "Interested", "Excited", "Dream job"] as const
@@ -197,6 +201,10 @@ export function cleanDetails(details: JobDetails): JobDetails {
   for (const [key, value] of Object.entries(details)) {
     if (value === undefined || value === null || value === "") continue
     if (typeof value === "number" && !Number.isFinite(value)) continue
+    if (Array.isArray(value) && key !== "custom") {
+      if (value.length) result[key] = value
+      continue
+    }
     if (Array.isArray(value)) {
       const items = (value as CustomField[]).filter((item) => item.label.trim() || item.value.trim())
       if (items.length) result[key] = items.map((item) => ({ ...item, label: item.label.trim(), value: item.value.trim() }))

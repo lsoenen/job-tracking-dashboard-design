@@ -3,8 +3,10 @@
 import { useState } from "react"
 import { ChevronDown, ChevronUp, ClipboardPaste, Download, FileText, LoaderCircle, Pencil, Save } from "lucide-react"
 
-import { JobDescription } from "@/components/job-description"
+import { PostingAiHighlightsButton } from "@/components/posting-ai-highlights-button"
+import { AnnotationSummary, PostingAnnotator } from "@/components/posting-annotator"
 import { Button } from "@/components/ui/button"
+import type { PostingAnnotation } from "@/lib/posting-annotations"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Textarea } from "@/components/ui/textarea"
@@ -18,14 +20,21 @@ const sourceLabels = {
 const collapseAfter = 1400
 
 export function JobDescriptionCard({
+  applicationId,
   text,
   source,
+  annotations,
+  onAnnotationsChange,
   onSave,
   onImport,
 }: {
+  applicationId: string
   /** The description to show, or undefined when there isn't one */
   text?: string
   source?: keyof typeof sourceLabels
+  /** Highlights and bold marks on the description */
+  annotations: PostingAnnotation[]
+  onAnnotationsChange: (annotations: PostingAnnotation[]) => Promise<boolean>
   /** Saves edited or pasted text as the posting text; resolves true on success */
   onSave: (text: string) => Promise<boolean>
   onImport: () => void
@@ -59,7 +68,8 @@ export function JobDescriptionCard({
             )}
           </div>
           {text && !editing && (
-            <div className="flex gap-1">
+            <div className="flex flex-wrap gap-1">
+              <PostingAiHighlightsButton applicationId={applicationId} text={text} annotations={annotations} onChange={onAnnotationsChange} />
               <Button type="button" size="sm" variant="ghost" onClick={onImport}>
                 <Download data-icon="inline-start" aria-hidden="true" />
                 Import posting
@@ -101,12 +111,15 @@ export function JobDescriptionCard({
           </div>
         ) : text ? (
           <>
-            <div className={`relative ${isLong && !expanded ? "max-h-96 overflow-hidden" : ""}`}>
-              <JobDescription text={text} />
-              {isLong && !expanded && (
-                <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-card to-transparent" />
-              )}
+            <div className="mb-3">
+              <AnnotationSummary text={text} annotations={annotations} onChange={(next) => void onAnnotationsChange(next)} />
             </div>
+            <PostingAnnotator
+              text={text}
+              annotations={annotations}
+              onChange={(next) => void onAnnotationsChange(next)}
+              collapsed={isLong && !expanded}
+            />
             {isLong && (
               <Button type="button" variant="ghost" size="sm" className="mt-2 px-0 hover:bg-transparent" onClick={() => setExpanded((value) => !value)} aria-expanded={expanded}>
                 {expanded ? <ChevronUp data-icon="inline-start" aria-hidden="true" /> : <ChevronDown data-icon="inline-start" aria-hidden="true" />}

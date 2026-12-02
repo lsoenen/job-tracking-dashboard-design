@@ -9,6 +9,7 @@ import { useApplications } from "@/components/applications-provider"
 import { ExcitementPicker } from "@/components/edit-job-details-sheet"
 import { ImportPostingDialog } from "@/components/import-posting-dialog"
 import { JobDescriptionCard } from "@/components/job-description-card"
+import { readAnnotations } from "@/lib/posting-annotations"
 import { StatusLabel } from "@/components/status-label"
 import { useApplicationDetails } from "@/components/use-application-details"
 import { Badge } from "@/components/ui/badge"
@@ -350,8 +351,11 @@ export function ApplicationOverview({ application }: { application: Application 
       </section>
 
       <JobDescriptionCard
+        applicationId={application.id}
         text={descriptionText}
         source={descriptionSource}
+        annotations={readAnnotations(details.postingAnnotations)}
+        onAnnotationsChange={(next) => saveDetails({ ...details, postingAnnotations: next.length ? next : undefined })}
         onImport={() => setImporting(true)}
         onSave={async (text) => {
           const saved = await saveDetails({ ...details, postingText: text || undefined })
