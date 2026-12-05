@@ -56,7 +56,7 @@ export default function RootLayout({
     <html lang="en" className={`light ${geistSans.variable} ${geistMono.variable}`}>
       <body className="font-sans antialiased">
         {children}
-        <Toaster position="bottom-right" richColors />
+        <Toaster position="bottom-right" theme="dark" />
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>
