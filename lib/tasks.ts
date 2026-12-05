@@ -73,3 +73,5 @@ export function taskToRow(draft: Partial<TaskDraft>) {
 export const interviewKey = (applicationId: string, interviewAt: string) => `interview:${applicationId}:${interviewAt}`
 /** Identifies the "follow up with the recruiter" nudge for an application */
 export const followUpKey = (applicationId: string) => `follow-up:${applicationId}`
+/** Identifies one planned contact reach-out or follow-up, so editing or dismissing it hides the suggestion */
+export const outreachKey = (contactId: string, date: string) => `outreach:${contactId}:${date}`

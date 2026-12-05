@@ -14,7 +14,7 @@ import {
   Send,
 } from "lucide-react"
 
-import type { InterviewOutcome, NextStepsActions, StepValues } from "@/components/next-steps/use-next-steps"
+import { stepValues, type InterviewOutcome, type NextStepsActions, type StepValues } from "@/components/next-steps/use-next-steps"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
@@ -47,6 +47,9 @@ export function StepEditor({
   onSave,
   onCancel,
   onDelete,
+  deleteLabel = "Delete",
+  note,
+  dateOnly = false,
   children,
 }: {
   initial: StepValues
@@ -55,6 +58,11 @@ export function StepEditor({
   onSave: (values: StepValues) => Promise<boolean>
   onCancel: () => void
   onDelete?: () => void
+  deleteLabel?: string
+  /** Explains what saving does, for suggested steps */
+  note?: string
+  /** Only the date and time can change (interviews) */
+  dateOnly?: boolean
   /** Extra fields above the step fields, e.g. choosing the application */
   children?: ReactNode
 }) {
@@ -81,39 +89,47 @@ export function StepEditor({
         if (event.key === "Escape") onCancel()
       }}
     >
-      <p className="text-sm font-semibold">{heading}</p>
+      <div>
+        <p className="text-sm font-semibold">{heading}</p>
+        {note && <p className="mt-0.5 text-xs text-muted-foreground">{note}</p>}
+      </div>
       {children}
-      <Field>
-        <FieldLabel htmlFor={`${id}-title`}>What&apos;s next</FieldLabel>
-        <Input id={`${id}-title`} value={values.title} onChange={(event) => set({ title: event.target.value })} maxLength={300} autoFocus required />
-      </Field>
+      {!dateOnly && (
+        <Field>
+          <FieldLabel htmlFor={`${id}-title`}>What&apos;s next</FieldLabel>
+          <Input id={`${id}-title`} value={values.title} onChange={(event) => set({ title: event.target.value })} maxLength={300} autoFocus required />
+        </Field>
+      )}
       <div className="grid gap-3 sm:grid-cols-2">
         <Field>
           <FieldLabel htmlFor={`${id}-date`}>{values.waiting ? "Check in on" : "Due"}</FieldLabel>
           <Input id={`${id}-date`} type="date" value={values.dueDate} onChange={(event) => set({ dueDate: event.target.value })} />
         </Field>
         <Field>
-          <FieldLabel htmlFor={`${id}-time`}>Time (optional)</FieldLabel>
+          <FieldLabel htmlFor={`${id}-time`}>{dateOnly ? "Time" : "Time (optional)"}</FieldLabel>
           <Input id={`${id}-time`} type="time" value={values.dueTime} onChange={(event) => set({ dueTime: event.target.value })} />
         </Field>
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="mr-1 text-xs text-muted-foreground">Quick:</span>
+        <Button type="button" size="xs" variant="outline" onClick={() => set({ dueDate: iso(new Date()) })}>Today</Button>
         <Button type="button" size="xs" variant="outline" onClick={() => set({ dueDate: iso(addDays(new Date(), 1)) })}>Tomorrow</Button>
         <Button type="button" size="xs" variant="outline" onClick={() => set({ dueDate: iso(nextMonday(new Date())) })}>Next week</Button>
-        <Button type="button" size="xs" variant="ghost" onClick={() => set({ dueDate: "", dueTime: "" })}>No date</Button>
+        {!dateOnly && <Button type="button" size="xs" variant="ghost" onClick={() => set({ dueDate: "", dueTime: "" })}>No date</Button>}
       </div>
-      <label className="flex items-start gap-2.5 text-sm">
-        <Checkbox checked={values.waiting} onCheckedChange={(checked) => set({ waiting: Boolean(checked) })} className="mt-0.5" />
-        <span>
-          <span className="font-medium">Waiting on them</span>
-          <span className="block text-xs text-muted-foreground">Shows as waiting, then reminds you to check in on the date.</span>
-        </span>
-      </label>
+      {!dateOnly && (
+        <label className="flex items-start gap-2.5 text-sm">
+          <Checkbox checked={values.waiting} onCheckedChange={(checked) => set({ waiting: Boolean(checked) })} className="mt-0.5" />
+          <span>
+            <span className="font-medium">Waiting on them</span>
+            <span className="block text-xs text-muted-foreground">Shows as waiting, then reminds you to check in on the date.</span>
+          </span>
+        </label>
+      )}
       <div className="flex items-center gap-2 border-t border-border pt-3">
         {onDelete && (
           <Button type="button" size="sm" variant="ghost" className="text-destructive" onClick={onDelete}>
-            Delete
+            {deleteLabel}
           </Button>
         )}
         <span className="flex-1" />
@@ -236,7 +252,8 @@ function StepRow({ item, actions, highlight }: { item: StepItem; actions: NextSt
   const router = useRouter()
   const [panel, setPanel] = useState<"edit" | "outcome" | null>(null)
   const [checking, setChecking] = useState(false)
-  const editable = item.kind === "task" || item.kind === "next-step"
+  const ownStep = item.kind === "task" || item.kind === "next-step"
+  const suggestion = item.kind === "outreach" || item.kind === "follow-up"
   const { application } = item
   const ActionIcon = item.action ? actionIcons[item.action.kind] : null
 
@@ -247,12 +264,15 @@ function StepRow({ item, actions, highlight }: { item: StepItem; actions: NextSt
     setChecking(false)
   }
 
-  const initialValues: StepValues = {
-    title: item.title,
-    dueDate: item.task?.dueDate ?? (item.kind === "next-step" ? application.dueDate ?? "" : ""),
-    dueTime: item.task?.dueTime ?? "",
-    waiting: item.task?.waiting ?? false,
-  }
+  const initialValues = stepValues(item)
+  const editorNote =
+    item.kind === "outreach" && item.outreachKind === "reach-out"
+      ? "Changing the date updates the planned reach-out on this contact. Changing the wording saves it as your own step."
+      : suggestion
+        ? "Saving turns this suggestion into your own step, so it keeps your changes."
+        : item.kind === "interview"
+          ? `Updates the interview time on ${application.company}.`
+          : undefined
 
   return (
     <li className={`flex flex-col ${highlight ? "-mx-2 rounded-md bg-primary/[0.04] px-2" : ""}`}>
@@ -272,18 +292,15 @@ function StepRow({ item, actions, highlight }: { item: StepItem; actions: NextSt
         )}
         <CompanyAvatar application={application} />
         <div className="min-w-0 flex-1">
-          {editable ? (
-            <button
-              type="button"
-              onClick={() => setPanel(panel === "edit" ? null : "edit")}
-              aria-expanded={panel === "edit"}
-              className={`text-left text-sm font-medium leading-snug hover:underline ${item.waiting ? "text-muted-foreground" : ""}`}
-            >
-              {item.title}
-            </button>
-          ) : (
-            <Link href={item.href} className="text-sm font-medium leading-snug hover:underline">{item.title}</Link>
-          )}
+          <button
+            type="button"
+            onClick={() => setPanel(panel === "edit" ? null : "edit")}
+            aria-expanded={panel === "edit"}
+            title="Edit this step"
+            className={`text-left text-sm font-medium leading-snug hover:underline ${item.waiting ? "text-muted-foreground" : ""}`}
+          >
+            {item.title}
+          </button>
           <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
             <span>{application.company}</span>
             <span aria-hidden="true">·</span>
@@ -302,21 +319,20 @@ function StepRow({ item, actions, highlight }: { item: StepItem; actions: NextSt
             <Ellipsis aria-hidden="true" />
           </DropdownMenuTrigger>
           <DropdownMenuContent>
-            {editable && <DropdownMenuItem onClick={() => setPanel("edit")}>Edit</DropdownMenuItem>}
+            <DropdownMenuItem onClick={() => setPanel("edit")}>{item.kind === "interview" ? "Reschedule" : "Edit"}</DropdownMenuItem>
             {item.kind === "interview" && <DropdownMenuItem onClick={() => setPanel("outcome")}>Log how it went</DropdownMenuItem>}
             {item.waiting && <DropdownMenuItem onClick={() => void actions.complete(item)}>Heard back · mark done</DropdownMenuItem>}
             {item.kind === "outreach" && <DropdownMenuItem onClick={() => void actions.complete(item)}>Mark as reached out</DropdownMenuItem>}
-            {editable && !item.waiting && (
+            {item.kind !== "interview" && !item.waiting && (
               <>
                 <DropdownMenuItem onClick={() => void actions.snooze(item, iso(addDays(new Date(), 1)))}>Snooze to tomorrow</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => void actions.snooze(item, iso(nextMonday(new Date())))}>Snooze to next week</DropdownMenuItem>
               </>
             )}
-            {item.kind === "follow-up" && <DropdownMenuItem onClick={() => void actions.remove(item)}>Dismiss reminder</DropdownMenuItem>}
             <DropdownMenuItem onClick={() => router.push(item.href)}>Open application</DropdownMenuItem>
-            {editable && (
+            {(ownStep || suggestion) && (
               <DropdownMenuItem onClick={() => void actions.remove(item)} className="text-destructive data-highlighted:bg-destructive/10">
-                Delete
+                {ownStep ? "Delete" : "Dismiss"}
               </DropdownMenuItem>
             )}
           </DropdownMenuContent>
@@ -324,11 +340,14 @@ function StepRow({ item, actions, highlight }: { item: StepItem; actions: NextSt
       </div>
       {panel === "edit" && (
         <StepEditor
-          heading="Edit step"
+          heading={item.kind === "interview" ? "Reschedule interview" : "Edit step"}
+          note={editorNote}
+          dateOnly={item.kind === "interview"}
           initial={initialValues}
           onSave={(values) => actions.saveEdit(item, values)}
           onCancel={() => setPanel(null)}
-          onDelete={() => void actions.remove(item)}
+          onDelete={ownStep || suggestion ? () => void actions.remove(item) : undefined}
+          deleteLabel={ownStep ? "Delete" : "Dismiss"}
         />
       )}
       {panel === "outcome" && application.interviewAt && (

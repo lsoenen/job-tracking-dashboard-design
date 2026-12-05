@@ -13,7 +13,7 @@ import {
   type RecruiterContact,
   type UpcomingStep,
 } from "@/lib/dashboard-metrics"
-import { followUpKey, interviewKey, type Task } from "@/lib/tasks"
+import { followUpKey, interviewKey, outreachKey, type Task } from "@/lib/tasks"
 
 export type StepKind = "next-step" | "task" | "interview" | "outreach" | "follow-up"
 
@@ -82,6 +82,7 @@ export function buildNextSteps({
     }
     if (step.key.startsWith("contact-")) {
       const contactId = step.key.slice("contact-".length)
+      if (step.dueDate && usedKeys.has(outreachKey(contactId, step.dueDate))) return []
       return [{ ...step, kind: "outreach", waiting: false, contactId, outreachKind: outreachByContact.get(contactId)?.kind }]
     }
     return [{ ...step, kind: "next-step", waiting: false }]

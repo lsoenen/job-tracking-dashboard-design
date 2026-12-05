@@ -8,7 +8,7 @@ import { useApplications } from "@/components/applications-provider"
 import { usePlannedOutreach, useRecruiterContacts } from "@/components/use-application-contacts"
 import { interviewStages, type Application } from "@/lib/applications"
 import { buildNextSteps, roundLabel, type DoneItem, type PastInterview, type StepItem } from "@/lib/next-steps"
-import { followUpKey, interviewKey, taskColumns, taskFromRow, taskToRow, type Task, type TaskDraft, type TaskRow } from "@/lib/tasks"
+import { followUpKey, interviewKey, outreachKey, taskColumns, taskFromRow, taskToRow, type Task, type TaskDraft, type TaskRow } from "@/lib/tasks"
 import { createClient } from "@/lib/supabase/client"
 
 export type StepValues = { title: string; dueDate: string; dueTime: string; waiting: boolean }
@@ -20,6 +20,17 @@ export type InterviewOutcome =
   | { kind: "just-done" }
 
 const todayString = () => format(new Date(), "yyyy-MM-dd")
+
+/** The editor's starting values for any step */
+export function stepValues(item: StepItem): StepValues {
+  if (item.kind === "interview" && item.application.interviewAt) {
+    const at = new Date(item.application.interviewAt)
+    return { title: item.title, dueDate: format(at, "yyyy-MM-dd"), dueTime: format(at, "HH:mm"), waiting: false }
+  }
+  if (item.task) return { title: item.title, dueDate: item.task.dueDate ?? "", dueTime: item.task.dueTime ?? "", waiting: item.task.waiting }
+  if (item.kind === "next-step") return { title: item.title, dueDate: item.application.dueDate ?? "", dueTime: "", waiting: false }
+  return { title: item.title, dueDate: item.dueDate?.slice(0, 10) ?? "", dueTime: "", waiting: false }
+}
 const notSetUp = "Next steps can't be saved yet. The application_tasks migration needs to run on the database."
 
 function undoToast(message: string, description: string | undefined, undo: () => Promise<void> | void) {
@@ -189,34 +200,73 @@ export function useNextSteps() {
     [deleteTask, updateApplication, updateTask],
   )
 
-  /** Saves edits. A dated, time-of-day or waiting step moves into the tasks list. */
+  /** The key that hides a suggested step once it's been edited into the user's own step or dismissed */
+  const suggestionKey = (item: StepItem) =>
+    item.kind === "follow-up" ? followUpKey(item.application.id)
+      : item.kind === "outreach" && item.contactId && item.dueDate ? outreachKey(item.contactId, item.dueDate)
+        : undefined
+
+  /**
+   * Saves edits to any step:
+   * - your own steps update in place (a timed or waiting next step moves into the tasks list)
+   * - an interview is rescheduled on the application
+   * - a contact reach-out's date updates the contact's planned date
+   * - otherwise a suggested step becomes your own step, and the suggestion is retired
+   */
   const saveEdit = useCallback(
     async (item: StepItem, values: StepValues) => {
       const title = values.title.trim()
+      const { application } = item
       if (!title) return false
       if (item.kind === "task" && item.task) {
         return updateTask(item.task.id, { title, dueDate: values.dueDate, dueTime: values.dueTime, waiting: values.waiting })
       }
       if (item.kind === "next-step") {
         if (values.waiting || values.dueTime) {
-          const task = await insertTask({ applicationId: item.application.id, title, dueDate: values.dueDate || undefined, dueTime: values.dueTime || undefined, waiting: values.waiting })
+          const task = await insertTask({ applicationId: application.id, title, dueDate: values.dueDate || undefined, dueTime: values.dueTime || undefined, waiting: values.waiting })
           if (!task) return false
-          return updateApplication(item.application.id, { nextStep: "—", dueDate: "" })
+          return updateApplication(application.id, { nextStep: "—", dueDate: "" })
         }
-        return updateApplication(item.application.id, { nextStep: title, dueDate: values.dueDate })
+        return updateApplication(application.id, { nextStep: title, dueDate: values.dueDate })
       }
-      return false
+      if (item.kind === "interview") {
+        if (!values.dueDate) {
+          toast.error("Pick a date for the interview.")
+          return false
+        }
+        const at = new Date(`${values.dueDate}T${values.dueTime || "09:00"}`)
+        const ok = await updateApplication(application.id, { interviewAt: at.toISOString() })
+        if (ok) toast.success("Interview rescheduled", { description: `${item.title} · ${format(at, "EEE, MMM d · h:mm a")}` })
+        return ok
+      }
+      const sameWording = title === item.title
+      if (item.kind === "outreach" && item.outreachKind === "reach-out" && item.contactId && sameWording && !values.waiting && !values.dueTime) {
+        if (!values.dueDate) {
+          toast.error("Pick a date to reach out.")
+          return false
+        }
+        // The contact's planned reach-out date is the step's date
+        const { error } = await supabase.from("application_contacts").update({ last_contacted_on: values.dueDate }).eq("id", item.contactId)
+        if (error) {
+          toast.error("Couldn't change the date. Please try again.")
+          return false
+        }
+        setVersion((value) => value + 1)
+        return true
+      }
+      // Suggested steps: save the edited version as your own step and retire the suggestion
+      const key = suggestionKey(item)
+      const task = await insertTask({ applicationId: application.id, title, dueDate: values.dueDate || undefined, dueTime: values.dueTime || undefined, waiting: values.waiting })
+      if (!task) return false
+      if (key) await record(application, item.title, item.kind === "follow-up" ? "follow-up" : "outreach", key, "dismissed")
+      return true
     },
-    [insertTask, updateApplication, updateTask],
+    [insertTask, record, supabase, updateApplication, updateTask],
   )
 
   const snooze = useCallback(
-    async (item: StepItem, dueDate: string) => {
-      if (item.kind === "task" && item.task) return updateTask(item.task.id, { dueDate })
-      if (item.kind === "next-step") return updateApplication(item.application.id, { dueDate })
-      return false
-    },
-    [updateApplication, updateTask],
+    (item: StepItem, dueDate: string) => saveEdit(item, { ...stepValues(item), dueDate }),
+    [saveEdit],
   )
 
   const remove = useCallback(
@@ -235,8 +285,9 @@ export function useNextSteps() {
         }
         return
       }
-      if (item.kind === "follow-up") {
-        const dismissed = await record(item.application, item.title, "follow-up", followUpKey(item.application.id), "dismissed")
+      const key = suggestionKey(item)
+      if (key) {
+        const dismissed = await record(item.application, item.title, item.kind === "follow-up" ? "follow-up" : "outreach", key, "dismissed")
         if (dismissed) undoToast("Reminder dismissed", item.title, () => void deleteTask(dismissed.id))
       }
     },
