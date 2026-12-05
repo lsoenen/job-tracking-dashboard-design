@@ -7,6 +7,7 @@ import { toast } from "sonner"
 import { MoreStepsField } from "@/components/next-steps/more-steps-field"
 import { saveApplicationSteps, type StepDraft } from "@/components/next-steps/task-store"
 import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import {
@@ -68,10 +69,13 @@ const emptyDraft: ApplicationDraft = {
 export function AddApplicationSheet({
   onAdd,
   triggerLabel = "Add",
+  triggerClassName,
 }: {
   onAdd: (application: NewApplication) => Promise<{ id: string } | null>
   /** Text on the button that opens the panel */
   triggerLabel?: string
+  /** Extra classes for that button, e.g. to match neighboring controls */
+  triggerClassName?: string
 }) {
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<ApplicationDraft>(() => ({ ...emptyDraft, appliedDate: todayIsoDate() }))
@@ -186,7 +190,7 @@ export function AddApplicationSheet({
         if (!nextOpen) setFormError(null)
       }}
     >
-      <SheetTrigger render={<Button size="sm" className="w-full sm:w-auto" />}>
+      <SheetTrigger render={<Button size="sm" className={cn("w-full sm:w-auto", triggerClassName)} />}>
         <Plus data-icon="inline-start" aria-hidden="true" />
         {triggerLabel}
       </SheetTrigger>

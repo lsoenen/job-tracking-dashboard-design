@@ -92,7 +92,7 @@ export function JobSearchDashboard() {
                   </Button>
                 ))}
               </div>
-              <AddApplicationSheet onAdd={addApplication} triggerLabel="Add application" />
+              <AddApplicationSheet onAdd={addApplication} triggerLabel="Add application" triggerClassName="h-9 px-3.5" />
             </div>
           </section>
 
