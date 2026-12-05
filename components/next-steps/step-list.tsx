@@ -1,6 +1,6 @@
 "use client"
 
-import { useId, useState, type ReactNode } from "react"
+import { useId, useRef, useState, type ReactNode } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { addBusinessDays, addDays, differenceInCalendarDays, format, nextMonday } from "date-fns"
@@ -85,6 +85,7 @@ export function StepEditor({
   return (
     <form
       className={inPopover ? "flex flex-col gap-4 p-4" : panelClass}
+      data-step-editor=""
       onSubmit={(event) => {
         event.preventDefault()
         void submit()
@@ -101,7 +102,7 @@ export function StepEditor({
       {!dateOnly && (
         <Field>
           <FieldLabel htmlFor={`${id}-title`}>What&apos;s next</FieldLabel>
-          <Input id={`${id}-title`} value={values.title} onChange={(event) => set({ title: event.target.value })} maxLength={300} autoFocus required />
+          <Input id={`${id}-title`} value={values.title} onChange={(event) => set({ title: event.target.value })} maxLength={300} autoFocus={!inPopover} required />
         </Field>
       )}
       <div className="grid gap-3 sm:grid-cols-2">
@@ -255,6 +256,7 @@ const actionIcons = { practice: MessageSquareText, "follow-up": MailCheck, outre
 function StepRow({ item, actions, highlight }: { item: StepItem; actions: NextStepsActions; highlight?: boolean }) {
   const router = useRouter()
   const [panel, setPanel] = useState<"edit" | "outcome" | null>(null)
+  const titleRef = useRef<HTMLButtonElement>(null)
   const [checking, setChecking] = useState(false)
   const ownStep = item.kind === "task" || item.kind === "next-step"
   const suggestion = item.kind === "outreach" || item.kind === "follow-up"
@@ -302,6 +304,7 @@ function StepRow({ item, actions, highlight }: { item: StepItem; actions: NextSt
             <PopoverTrigger
               render={
                 <button
+                  ref={titleRef}
                   type="button"
                   title="Edit this step"
                   className={`text-left text-sm font-medium leading-snug hover:underline ${item.waiting ? "text-muted-foreground" : ""}`}
@@ -311,7 +314,23 @@ function StepRow({ item, actions, highlight }: { item: StepItem; actions: NextSt
               {item.title}
             </PopoverTrigger>
             {panel === "edit" && (
-              <PopoverContent align="start" side="bottom" sideOffset={8} className="w-[min(28rem,calc(100vw-2rem))] gap-0 p-0">
+              <PopoverContent
+                align="start"
+                side="bottom"
+                sideOffset={8}
+                className="w-[min(28rem,calc(100vw-2rem))] gap-0 p-0"
+                // Move focus ourselves, after the popover is positioned and without scrolling the page
+                initialFocus={() => {
+                  requestAnimationFrame(() =>
+                    document.querySelector<HTMLInputElement>("[data-step-editor] input")?.focus({ preventScroll: true }),
+                  )
+                  return false
+                }}
+                finalFocus={() => {
+                  titleRef.current?.focus({ preventScroll: true })
+                  return false
+                }}
+              >
                 <StepEditor
                   inPopover
                   heading={item.kind === "interview" ? "Reschedule interview" : "Edit step"}
