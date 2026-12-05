@@ -2,7 +2,10 @@
 
 import { useState, type FormEvent } from "react"
 import { LoaderCircle, Plus, Sparkles } from "lucide-react"
+import { toast } from "sonner"
 
+import { MoreStepsField } from "@/components/next-steps/more-steps-field"
+import { saveApplicationSteps, type StepDraft } from "@/components/next-steps/task-store"
 import { Button } from "@/components/ui/button"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
@@ -62,10 +65,11 @@ const emptyDraft: ApplicationDraft = {
   followUpDate: "",
 }
 
-export function AddApplicationSheet({ onAdd }: { onAdd: (application: NewApplication) => Promise<unknown> }) {
+export function AddApplicationSheet({ onAdd }: { onAdd: (application: NewApplication) => Promise<{ id: string } | null> }) {
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<ApplicationDraft>(() => ({ ...emptyDraft, appliedDate: todayIsoDate() }))
   const [isSaving, setIsSaving] = useState(false)
+  const [stepDrafts, setStepDrafts] = useState<StepDraft[]>([])
   const [isFilling, setIsFilling] = useState(false)
   const [smartFillError, setSmartFillError] = useState<string | null>(null)
   const [smartFillMessage, setSmartFillMessage] = useState<string | null>(null)
@@ -150,12 +154,17 @@ export function AddApplicationSheet({ onAdd }: { onAdd: (application: NewApplica
       nextStep: draft.nextStep.trim(),
       dueDate: draft.followUpDate || undefined,
     })
-    setIsSaving(false)
     if (!created) {
+      setIsSaving(false)
       setFormError("This application couldn't be saved. Please try again.")
       return
     }
+    const stepsError = await saveApplicationSteps(created.id, stepDrafts)
+    setIsSaving(false)
+    // The application itself saved, so don't block on the extra steps
+    if (stepsError) toast.error(stepsError)
 
+    setStepDrafts([])
     setDraft({ ...emptyDraft, appliedDate: todayIsoDate() })
     setSmartFillError(null)
     setSmartFillMessage(null)
@@ -314,6 +323,8 @@ export function AddApplicationSheet({ onAdd }: { onAdd: (application: NewApplica
                   onChange={(event) => updateDraft("followUpDate", event.target.value)}
                 />
               </Field>
+
+              <MoreStepsField idPrefix="add" drafts={stepDrafts} onDraftsChange={setStepDrafts} />
             </FieldGroup>
 
             {formError && <p role="alert" className="mt-4 text-sm text-destructive">{formError}</p>}

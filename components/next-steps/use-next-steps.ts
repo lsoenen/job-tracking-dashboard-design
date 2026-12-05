@@ -5,6 +5,7 @@ import { format, subDays } from "date-fns"
 import { toast } from "sonner"
 
 import { useApplications } from "@/components/applications-provider"
+import { tasksChangedEvent } from "@/components/next-steps/task-store"
 import { usePlannedOutreach, useRecruiterContacts } from "@/components/use-application-contacts"
 import { interviewStages, type Application } from "@/lib/applications"
 import { buildNextSteps, roundLabel, type DoneItem, type PastInterview, type StepItem } from "@/lib/next-steps"
@@ -51,24 +52,31 @@ export function useNextSteps() {
 
   useEffect(() => {
     let cancelled = false
-    const since = subDays(new Date(), 60).toISOString()
-    supabase
-      .from("application_tasks")
-      .select(taskColumns)
-      .or(`status.eq.open,completed_at.gte.${since}`)
-      .order("created_at", { ascending: true })
-      .then(({ data, error }: { data: TaskRow[] | null; error: { message: string } | null }) => {
-        if (cancelled) return
-        if (error) {
-          // Most likely the migration hasn't run yet; suggested steps still show
-          console.error("Loading next steps failed:", error.message)
-          setTasksAvailable(false)
-          return
-        }
-        setTasks((data ?? []).map(taskFromRow))
-      })
+    function load() {
+      const since = subDays(new Date(), 60).toISOString()
+      supabase
+        .from("application_tasks")
+        .select(taskColumns)
+        .or(`status.eq.open,completed_at.gte.${since}`)
+        .order("created_at", { ascending: true })
+        .then(({ data, error }: { data: TaskRow[] | null; error: { message: string } | null }) => {
+          if (cancelled) return
+          if (error) {
+            // Most likely the migration hasn't run yet; suggested steps still show
+            console.error("Loading next steps failed:", error.message)
+            setTasksAvailable(false)
+            return
+          }
+          setTasksAvailable(true)
+          setTasks((data ?? []).map(taskFromRow))
+        })
+    }
+    load()
+    // Steps added from the application panels
+    window.addEventListener(tasksChangedEvent, load)
     return () => {
       cancelled = true
+      window.removeEventListener(tasksChangedEvent, load)
     }
   }, [supabase])
 

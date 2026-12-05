@@ -152,7 +152,6 @@ export function getUpcomingSteps(
   const applicationSteps = applications
     .filter(
       (application) =>
-        application.status !== "Interested" &&
         application.status !== "Not moving forward" &&
         application.nextStep &&
         application.nextStep !== "—" &&

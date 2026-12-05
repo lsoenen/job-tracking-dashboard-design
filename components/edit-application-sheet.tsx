@@ -5,6 +5,8 @@ import { LoaderCircle, Save } from "lucide-react"
 import { toast } from "sonner"
 
 import { useApplications } from "@/components/applications-provider"
+import { MoreStepsField } from "@/components/next-steps/more-steps-field"
+import { saveApplicationSteps, useOpenApplicationSteps, type StepDraft } from "@/components/next-steps/task-store"
 import { Button } from "@/components/ui/button"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
@@ -118,11 +120,16 @@ export function EditApplicationSheet({
   const [draft, setDraft] = useState<Draft | null>(application ? draftFrom(application) : null)
   const [formError, setFormError] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
+  const existingSteps = useOpenApplicationSteps(application?.id ?? null)
+  const [stepDrafts, setStepDrafts] = useState<StepDraft[]>([])
+  const [removedStepIds, setRemovedStepIds] = useState<string[]>([])
 
   // Start from the latest saved values each time a different application is opened
   useEffect(() => {
     setDraft(application ? draftFrom(application) : null)
     setFormError(null)
+    setStepDrafts([])
+    setRemovedStepIds([])
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [application?.id])
 
@@ -152,20 +159,24 @@ export function EditApplicationSheet({
     }
 
     const patch = changes(application, draft)
-    if (Object.keys(patch).length === 0) {
+    const stepsChanged = stepDrafts.some((step) => step.title.trim()) || removedStepIds.length > 0
+    if (Object.keys(patch).length === 0 && !stepsChanged) {
       onOpenChange(false)
       return
     }
 
     setIsSaving(true)
-    const saved = await updateApplication(application.id, patch)
+    const saved = Object.keys(patch).length === 0 || (await updateApplication(application.id, patch))
+    const stepsError = saved ? await saveApplicationSteps(application.id, stepDrafts, removedStepIds) : null
     setIsSaving(false)
 
-    if (saved) {
+    if (!saved) {
+      setFormError("Your changes couldn't be saved. Please try again.")
+    } else if (stepsError) {
+      setFormError(stepsError)
+    } else {
       toast.success("Changes saved")
       onOpenChange(false)
-    } else {
-      setFormError("Your changes couldn't be saved. Please try again.")
     }
   }
 
@@ -311,6 +322,15 @@ export function EditApplicationSheet({
                     />
                   </Field>
                 </div>
+
+                <MoreStepsField
+                  idPrefix="edit"
+                  existing={existingSteps}
+                  removedIds={removedStepIds}
+                  onRemoveExisting={(id) => setRemovedStepIds((current) => [...current, id])}
+                  drafts={stepDrafts}
+                  onDraftsChange={setStepDrafts}
+                />
 
                 <Field>
                   <FieldLabel htmlFor="edit-source-url">Job posting link</FieldLabel>
