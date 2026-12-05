@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { ArrowRight, CircleHelp } from "lucide-react"
 
+import { ChecklistIllustration, IllustratedEmpty } from "@/components/empty-illustrations"
 import { AllStepsSheet } from "@/components/next-steps/all-steps-sheet"
 import { PastInterviewPrompt, StepList } from "@/components/next-steps/step-list"
 import { useNextSteps } from "@/components/next-steps/use-next-steps"
@@ -57,11 +58,11 @@ export function NextStepsCard() {
         ))}
 
         {onMe.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
+          <IllustratedEmpty illustration={<ChecklistIllustration />} title={waiting.length > 0 ? "Nothing on you right now" : "Nothing to do yet"}>
             {waiting.length > 0
-              ? "Nothing on you right now. You're waiting to hear back on the rest."
-              : "No next steps yet. Add a next step to an application, or a reach-out date to a contact, to see it here."}
-          </p>
+              ? "You’re waiting to hear back on the rest. We’ll bring them back here on their check-in dates."
+              : "Next steps show up when you add one to an application, plan a reach-out to a contact, or schedule an interview. Following up on time is what keeps a search moving."}
+          </IllustratedEmpty>
         ) : (
           <div
             role={isScrollable ? "region" : undefined}

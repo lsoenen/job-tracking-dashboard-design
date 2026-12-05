@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo } from "react"
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
+import { Bar, BarChart, CartesianGrid, ReferenceLine, XAxis, YAxis } from "recharts"
 
 import { useApplications } from "@/components/applications-provider"
 import { getWeeklyActivity } from "@/lib/dashboard-metrics"
@@ -13,55 +13,67 @@ import {
   type ChartConfig,
 } from "@/components/ui/chart"
 
+// Neutral for what you sent, blue for replies: purple stays reserved for actions
 const chartConfig = {
-  applications: { label: "Applications sent", color: "var(--chart-5)" },
-  responses: { label: "Responses received", color: "var(--chart-1)" },
+  applications: { label: "Applications sent", color: "color-mix(in oklab, var(--foreground) 72%, transparent)" },
+  responses: { label: "Replies", color: "var(--status-interviewing)" },
 } satisfies ChartConfig
 
-export function ApplicationActivityChart() {
+/** Applications sent and replies received per week, against the weekly goal */
+export function ApplicationActivityChart({ weeks = 4, goal = 0 }: { weeks?: number; goal?: number }) {
   const { applications, statusEvents } = useApplications()
-  const activity = useMemo(() => getWeeklyActivity(applications, statusEvents), [applications, statusEvents])
+  const activity = useMemo(() => getWeeklyActivity(applications, statusEvents, weeks), [applications, statusEvents, weeks])
   const isEmpty = activity.every((week) => week.applications === 0 && week.responses === 0)
+  const metGoal = goal > 0 ? activity.filter((week) => week.applications >= goal).length : 0
+  const peak = activity.reduce((best, week) => (week.responses > best.responses ? week : best), activity[0])
+  const yMax = Math.max(goal, ...activity.map((week) => Math.max(week.applications, week.responses)), 4)
+
+  const summary = isEmpty
+    ? `Bars appear as you apply.${goal > 0 ? ` The dashed line is your weekly goal of ${goal}; change it in Account.` : ""}`
+    : [
+        goal > 0 ? `${metGoal} of the last ${activity.length} weeks met your goal of ${goal}.` : null,
+        peak && peak.responses > 0 ? `Replies peaked the week of ${peak.week}.` : null,
+      ].filter(Boolean).join(" ")
 
   return (
     <div>
-      <ChartContainer config={chartConfig} className="h-[230px] w-full aspect-auto">
-        <BarChart accessibilityLayer data={activity} margin={{ top: 8, right: 4, left: -18, bottom: 0 }}>
-          <CartesianGrid vertical={false} stroke="var(--border)" />
-          <XAxis
-            dataKey="week"
-            axisLine={false}
-            tickLine={false}
-            tickMargin={10}
-            tick={{ fontSize: 11 }}
-          />
-          <YAxis
-            axisLine={false}
-            tickLine={false}
-            tickMargin={8}
-            tick={{ fontSize: 11 }}
-            allowDecimals={false}
-          />
+      <ChartContainer config={chartConfig} className="aspect-auto h-[220px] w-full" aria-label={summary}>
+        <BarChart accessibilityLayer data={activity} margin={{ top: 12, right: 4, left: -18, bottom: 0 }} barGap={2}>
+          <CartesianGrid vertical={false} stroke="var(--border)" strokeOpacity={0.7} />
+          <XAxis dataKey="week" axisLine={false} tickLine={false} tickMargin={10} tick={{ fontSize: 11 }} interval="preserveStartEnd" />
+          <YAxis axisLine={false} tickLine={false} tickMargin={8} tick={{ fontSize: 11 }} allowDecimals={false} domain={[0, Math.ceil(yMax * 1.15)]} />
           <ChartTooltip content={<ChartTooltipContent />} cursor={false} />
-          <Bar dataKey="applications" fill="var(--color-applications)" radius={[2, 2, 0, 0]} maxBarSize={28} />
-          <Bar dataKey="responses" fill="var(--color-responses)" radius={[2, 2, 0, 0]} maxBarSize={28} />
+          {goal > 0 && (
+            <ReferenceLine
+              y={goal}
+              stroke="var(--foreground)"
+              strokeOpacity={0.55}
+              strokeDasharray="5 4"
+              ifOverflow="extendDomain"
+              label={{ value: `Goal ${goal}`, position: "insideTopLeft", fontSize: 11, fill: "var(--muted-foreground)" }}
+            />
+          )}
+          <Bar dataKey="applications" fill="var(--color-applications)" radius={[4, 4, 0, 0]} maxBarSize={26} />
+          <Bar dataKey="responses" fill="var(--color-responses)" radius={[4, 4, 0, 0]} maxBarSize={26} />
         </BarChart>
       </ChartContainer>
-      {isEmpty && (
-        <p className="mt-3 text-xs text-muted-foreground">
-          Nothing here yet. Set an applied date on an application and it will show up in the chart.
-        </p>
-      )}
-      <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground" aria-label="Chart legend">
+      <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground" aria-hidden="true">
         <span className="flex items-center gap-2">
-          <span aria-hidden="true" className="size-2.5 rounded-sm bg-chart-5" />
+          <span className="size-2.5 rounded-sm" style={{ background: chartConfig.applications.color }} />
           Applications sent
         </span>
         <span className="flex items-center gap-2">
-          <span aria-hidden="true" className="size-2.5 rounded-sm bg-chart-1" />
-          Responses received
+          <span className="size-2.5 rounded-sm bg-status-interviewing" />
+          Replies
         </span>
+        {goal > 0 && (
+          <span className="flex items-center gap-2">
+            <span className="w-3.5 border-t-[1.5px] border-dashed border-foreground/55" />
+            Weekly goal
+          </span>
+        )}
       </div>
+      {summary && <p className="mt-2 text-xs text-muted-foreground">{summary}</p>}
     </div>
   )
 }

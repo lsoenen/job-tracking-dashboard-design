@@ -269,6 +269,8 @@ export const responseWindowDays = 14
 const interviewStatuses = new Set<ApplicationStatus>(["Interviewing", "Take-home", "Offer"])
 
 export type ApplicationMetrics = {
+  /** The applications behind the numbers, for drill-downs */
+  lists: { sent: Application[]; responded: Application[]; interviewed: Application[] }
   /** Sent applications (anything past Interested) applied within the range */
   sent: number
   active: number
@@ -302,11 +304,15 @@ export function getApplicationMetrics(
     events.filter((event) => interviewStatuses.has(event.toStatus)).map((event) => event.applicationId),
   )
 
+  const rangeEnd = addDays(today, 1)
   const sent = applications.filter((application) => {
     if (application.status === "Interested") return false
     if (!rangeStart) return true
-    // A time range needs an applied date to place the application in it
-    return Boolean(application.appliedDate) && toDate(application.appliedDate!) >= rangeStart
+    // A time range needs an applied date to place the application in it. The upper bound only
+    // matters for a previous period (see getPreviousPeriodMetrics).
+    if (!application.appliedDate) return false
+    const applied = toDate(application.appliedDate)
+    return applied >= rangeStart && applied < rangeEnd
   })
 
   const isTooRecent = (application: Application) =>
@@ -329,11 +335,17 @@ export function getApplicationMetrics(
   const rejected = sent.filter((application) => application.status === "Not moving forward").length
 
   return {
+    lists: {
+      sent,
+      responded: eligible.filter((application) => application.status !== "Applied"),
+      interviewed: interviewedApplications,
+    },
     sent: sent.length,
     active: sent.length - rejected,
     rejected,
     offers: sent.filter((application) => application.status === "Offer").length,
-    interviewingNow: sent.filter((application) => application.status === "Interviewing").length,
+    // Take-homes are part of an interview process, so they count as interviewing
+    interviewingNow: sent.filter((application) => application.status === "Interviewing" || application.status === "Take-home").length,
     eligible: eligible.length,
     tooRecent: sent.length - eligible.length,
     responded,
@@ -342,4 +354,38 @@ export function getApplicationMetrics(
     responseRate: eligible.length === 0 ? null : (responded / eligible.length) * 100,
     interviewRate: eligible.length === 0 ? null : (interviewed / eligible.length) * 100,
   }
+}
+
+/**
+ * The same metrics for the period just before the selected range (e.g. the 30 days before the
+ * last 30), measured as of that period's end. Null for "All time". Statuses are today's, so this
+ * is a close approximation rather than a snapshot.
+ */
+export function getPreviousPeriodMetrics(
+  applications: readonly Application[],
+  events: readonly StatusEvent[],
+  range: DashboardRange,
+  now = new Date(),
+) {
+  const days = dashboardRanges.find((item) => item.id === range)?.days ?? null
+  if (days === null) return null
+  return getApplicationMetrics(applications, events, range, addDays(now, -days))
+}
+
+/** Rate changes only show once both periods have this many applications old enough to count */
+export const minEligibleForChange = 10
+
+/** Change in percentage points between two rates, or null when there's too little data */
+export function rateChange(current: ApplicationMetrics, previous: ApplicationMetrics | null, key: "responseRate" | "interviewRate") {
+  if (!previous) return null
+  if (current.eligible < minEligibleForChange || previous.eligible < minEligibleForChange) return null
+  const now = current[key], before = previous[key]
+  if (now === null || before === null) return null
+  const points = Math.round((now - before) * 10) / 10
+  return Math.abs(points) < 0.1 ? null : points
+}
+
+/** How many weeks the activity chart shows for a range */
+export function weeksForRange(range: DashboardRange) {
+  return range === "30d" ? 5 : range === "90d" ? 13 : 12
 }

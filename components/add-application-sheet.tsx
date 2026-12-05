@@ -65,7 +65,14 @@ const emptyDraft: ApplicationDraft = {
   followUpDate: "",
 }
 
-export function AddApplicationSheet({ onAdd }: { onAdd: (application: NewApplication) => Promise<{ id: string } | null> }) {
+export function AddApplicationSheet({
+  onAdd,
+  triggerLabel = "Add",
+}: {
+  onAdd: (application: NewApplication) => Promise<{ id: string } | null>
+  /** Text on the button that opens the panel */
+  triggerLabel?: string
+}) {
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<ApplicationDraft>(() => ({ ...emptyDraft, appliedDate: todayIsoDate() }))
   const [isSaving, setIsSaving] = useState(false)
@@ -181,7 +188,7 @@ export function AddApplicationSheet({ onAdd }: { onAdd: (application: NewApplica
     >
       <SheetTrigger render={<Button size="sm" className="w-full sm:w-auto" />}>
         <Plus data-icon="inline-start" aria-hidden="true" />
-        Add
+        {triggerLabel}
       </SheetTrigger>
       <SheetContent>
         <SheetHeader>
