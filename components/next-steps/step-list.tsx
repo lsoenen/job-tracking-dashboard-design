@@ -20,6 +20,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Field, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { interviewStages, type Application } from "@/lib/applications"
 import { avatarTint } from "@/lib/avatar-tint"
 import { interviewRoundLabels } from "@/lib/dashboard-metrics"
@@ -51,6 +52,7 @@ export function StepEditor({
   note,
   dateOnly = false,
   children,
+  inPopover = false,
 }: {
   initial: StepValues
   heading: string
@@ -65,6 +67,8 @@ export function StepEditor({
   dateOnly?: boolean
   /** Extra fields above the step fields, e.g. choosing the application */
   children?: ReactNode
+  /** Inside a popover: no border or margin of its own */
+  inPopover?: boolean
 }) {
   const id = useId()
   const [values, setValues] = useState(initial)
@@ -80,7 +84,7 @@ export function StepEditor({
 
   return (
     <form
-      className={panelClass}
+      className={inPopover ? "flex flex-col gap-4 p-4" : panelClass}
       onSubmit={(event) => {
         event.preventDefault()
         void submit()
@@ -292,15 +296,35 @@ function StepRow({ item, actions, highlight }: { item: StepItem; actions: NextSt
         )}
         <CompanyAvatar application={application} />
         <div className="min-w-0 flex-1">
-          <button
-            type="button"
-            onClick={() => setPanel(panel === "edit" ? null : "edit")}
-            aria-expanded={panel === "edit"}
-            title="Edit this step"
-            className={`text-left text-sm font-medium leading-snug hover:underline ${item.waiting ? "text-muted-foreground" : ""}`}
-          >
-            {item.title}
-          </button>
+          {/* The editor floats over the list, anchored to the title, so nothing shifts */}
+          <Popover open={panel === "edit"} onOpenChange={(open) => setPanel(open ? "edit" : null)}>
+            <PopoverTrigger
+              render={
+                <button
+                  type="button"
+                  title="Edit this step"
+                  className={`text-left text-sm font-medium leading-snug hover:underline ${item.waiting ? "text-muted-foreground" : ""}`}
+                />
+              }
+            >
+              {item.title}
+            </PopoverTrigger>
+            {panel === "edit" && (
+              <PopoverContent align="start" side="bottom" sideOffset={8} className="w-[min(28rem,calc(100vw-2rem))] gap-0 p-0">
+                <StepEditor
+                  inPopover
+                  heading={item.kind === "interview" ? "Reschedule interview" : "Edit step"}
+                  note={editorNote}
+                  dateOnly={item.kind === "interview"}
+                  initial={initialValues}
+                  onSave={(values) => actions.saveEdit(item, values)}
+                  onCancel={() => setPanel(null)}
+                  onDelete={ownStep || suggestion ? () => void actions.remove(item) : undefined}
+                  deleteLabel={ownStep ? "Delete" : "Dismiss"}
+                />
+              </PopoverContent>
+            )}
+          </Popover>
           <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
             <span>{application.company}</span>
             <span aria-hidden="true">·</span>
@@ -319,7 +343,7 @@ function StepRow({ item, actions, highlight }: { item: StepItem; actions: NextSt
             <Ellipsis aria-hidden="true" />
           </DropdownMenuTrigger>
           <DropdownMenuContent>
-            <DropdownMenuItem onClick={() => setPanel("edit")}>{item.kind === "interview" ? "Reschedule" : "Edit"}</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => requestAnimationFrame(() => setPanel("edit"))}>{item.kind === "interview" ? "Reschedule" : "Edit"}</DropdownMenuItem>
             {item.kind === "interview" && <DropdownMenuItem onClick={() => setPanel("outcome")}>Log how it went</DropdownMenuItem>}
             {item.waiting && <DropdownMenuItem onClick={() => void actions.complete(item)}>Heard back · mark done</DropdownMenuItem>}
             {item.kind === "outreach" && <DropdownMenuItem onClick={() => void actions.complete(item)}>Mark as reached out</DropdownMenuItem>}
@@ -338,18 +362,6 @@ function StepRow({ item, actions, highlight }: { item: StepItem; actions: NextSt
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      {panel === "edit" && (
-        <StepEditor
-          heading={item.kind === "interview" ? "Reschedule interview" : "Edit step"}
-          note={editorNote}
-          dateOnly={item.kind === "interview"}
-          initial={initialValues}
-          onSave={(values) => actions.saveEdit(item, values)}
-          onCancel={() => setPanel(null)}
-          onDelete={ownStep || suggestion ? () => void actions.remove(item) : undefined}
-          deleteLabel={ownStep ? "Delete" : "Dismiss"}
-        />
-      )}
       {panel === "outcome" && application.interviewAt && (
         <InterviewOutcomePanel
           application={application}
