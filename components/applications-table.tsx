@@ -17,6 +17,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { useApplications } from "@/components/applications-provider"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { avatarTint } from "@/lib/avatar-tint"
+import { logoSrc } from "@/lib/logos"
+import { LogoAttribution } from "@/components/company-avatar"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -479,7 +481,7 @@ export function ApplicationsTable() {
                               <Avatar className={`size-6 shrink-0 rounded-full border-0 after:hidden bg-background`}>
                                 {application.logo && (
                                   <AvatarImage
-                                    src={application.logo}
+                                    src={logoSrc(application.logo)}
                                     alt={`${application.company} logo`}
                                     className="rounded-full object-contain"
                                   />
@@ -596,9 +598,10 @@ export function ApplicationsTable() {
                 </tbody>
               </table>
             </div>
-            <p className="border-t border-border px-3 py-2 text-xs text-muted-foreground">
-              Showing {filteredApplications.length} of {applicationRows.length} applications
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-3 py-2 text-xs text-muted-foreground">
+              <p>Showing {filteredApplications.length} of {applicationRows.length} applications</p>
+              <LogoAttribution />
+            </div>
           </div>
           {selectedApplication && (
             <ApplicationPreviewPanel

@@ -21,6 +21,7 @@ import {
 import { DashboardSidebar } from "@/components/dashboard-sidebar"
 import { ActiveApplications } from "@/components/active-applications"
 import { NextStepsCard } from "@/components/next-steps/next-steps-card"
+import { LogoAttribution } from "@/components/company-avatar"
 import { ApplicationOutcomes } from "@/components/application-outcomes"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -270,7 +271,7 @@ export function JobSearchDashboard() {
 
           <footer className="mt-7 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4 text-xs text-muted-foreground">
             <span className="flex items-center gap-2"><ChartNoAxesCombined aria-hidden="true" className="size-3.5" /> Your progress, without the noise.</span>
-            <span>Dashboard overview</span>
+            <span className="flex items-center gap-3"><LogoAttribution /><span>Dashboard overview</span></span>
           </footer>
         </main>
       </div>

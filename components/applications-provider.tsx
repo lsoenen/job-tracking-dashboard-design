@@ -95,7 +95,9 @@ export function ApplicationsProvider({
 
     // A new company or job link may mean a different logo: clear it and look it up again
     const companyChanged = patch.company !== undefined && patch.company.trim() !== previous.company
-    const linkChanged = patch.sourceUrl !== undefined && (patch.sourceUrl || undefined) !== previous.sourceUrl
+    const linkChanged =
+      (patch.sourceUrl !== undefined && (patch.sourceUrl || undefined) !== previous.sourceUrl) ||
+      (patch.companyUrl !== undefined && (patch.companyUrl || undefined) !== previous.companyUrl)
     if ((companyChanged || linkChanged) && patch.logo === undefined) patch = { ...patch, logo: "" }
 
     // The interview date is saved on its own, so the rest still saves before its migration has run

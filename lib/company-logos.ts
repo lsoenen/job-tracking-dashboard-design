@@ -47,28 +47,44 @@ function domainFromUrl(value?: string) {
   }
 }
 
+const logoDevToken = process.env.NEXT_PUBLIC_LOGO_DEV_TOKEN?.trim()
+const logoDevSecret = process.env.LOGO_DEV_SECRET_KEY?.trim()
+
+/** True when company names can be looked up (Logo.dev brand search) */
+export const canLookUpByName = Boolean(logoDevSecret)
+
+/** A company's domain from its name, via Logo.dev brand search. Only exact name matches count. */
 async function lookupDomainByName(company: string) {
-  try {
-    const response = await fetch(
-      `https://autocomplete.clearbit.com/v1/companies/suggest?query=${encodeURIComponent(company)}`,
-      { signal: AbortSignal.timeout(5000), next: { revalidate: 60 * 60 * 24 * 7 } },
-    )
-    if (!response.ok) return undefined
-    const suggestions = (await response.json()) as { name?: string; domain?: string }[]
-    // Only trust an exact name match. Near-misses are usually a different company.
-    const target = normalizeName(company)
-    return suggestions.find((item) => item.name && item.domain && normalizeName(item.name) === target)?.domain
-  } catch {
-    return undefined
+  if (!logoDevSecret) return undefined
+  const target = normalizeName(company)
+  if (!target) return undefined
+  for (const path of ["/v2/search", "/search"]) {
+    try {
+      const response = await fetch(`https://api.logo.dev${path}?q=${encodeURIComponent(company)}&strategy=match`, {
+        headers: { Authorization: `Bearer ${logoDevSecret}` },
+        signal: AbortSignal.timeout(5000),
+        next: { revalidate: 60 * 60 * 24 * 7 },
+      })
+      if (response.status === 404) continue
+      if (!response.ok) return undefined
+      const body = (await response.json()) as unknown
+      const results = (Array.isArray(body) ? body : (body as { results?: unknown })?.results) as { name?: string; domain?: string }[] | undefined
+      // Near-misses are usually a different company, so only trust an exact name match
+      return results?.find((item) => item?.name && item.domain && normalizeName(item.name) === target)?.domain
+    } catch {
+      return undefined
+    }
   }
+  return undefined
 }
 
 async function hasLogo(domain: string) {
+  // Without a Logo.dev key, keep the previous check so existing behavior doesn't change
+  const url = logoDevToken
+    ? `https://img.logo.dev/${encodeURIComponent(domain)}?token=${logoDevToken}&size=32&format=png&fallback=404`
+    : `https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://${encodeURIComponent(domain)}&size=128`
   try {
-    const response = await fetch(
-      `https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://${encodeURIComponent(domain)}&size=128`,
-      { signal: AbortSignal.timeout(5000), next: { revalidate: 60 * 60 * 24 * 7 } },
-    )
+    const response = await fetch(url, { signal: AbortSignal.timeout(5000), next: { revalidate: 60 * 60 * 24 * 7 } })
     return response.ok
   } catch {
     return false

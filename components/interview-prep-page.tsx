@@ -8,6 +8,7 @@ import { DashboardSidebar } from "@/components/dashboard-sidebar"
 import { useApplications } from "@/components/applications-provider"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { avatarTint } from "@/lib/avatar-tint"
+import { logoSrc } from "@/lib/logos"
 import { useJobProfile } from "@/components/job-profile-provider"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -96,7 +97,7 @@ export function InterviewPrepPage({
             <Card className="mb-6 border-border shadow-none">
               <CardContent className="flex flex-wrap items-center gap-3 p-4">
                 <Avatar className="size-9 shrink-0 border border-border bg-muted">
-                  {application.logo && <AvatarImage src={application.logo} alt={`${application.company} logo`} className="object-contain p-1" />}
+                  {application.logo && <AvatarImage src={logoSrc(application.logo)} alt={`${application.company} logo`} className="object-contain p-1" />}
                   <AvatarFallback style={avatarTint(application.company)} className="text-xs font-medium">{application.initials}</AvatarFallback>
                 </Avatar>
                 <div className="min-w-0 flex-1">

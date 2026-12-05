@@ -61,6 +61,8 @@ type Draft = {
   nextStep: string
   dueDate: string
   sourceUrl: string
+  /** The company's own website; used to find its logo */
+  companyUrl: string
   description: string
 }
 
@@ -76,6 +78,7 @@ function draftFrom(application: Application): Draft {
     nextStep: application.nextStep === "—" ? "" : application.nextStep,
     dueDate: application.dueDate ?? "",
     sourceUrl: application.sourceUrl ?? "",
+    companyUrl: application.companyUrl ?? "",
     description: application.description ?? "",
   }
 }
@@ -103,6 +106,7 @@ function changes(application: Application, draft: Draft): Partial<NewApplication
   if (draft.nextStep.trim() !== original.nextStep) patch.nextStep = draft.nextStep.trim()
   if (draft.dueDate !== original.dueDate) patch.dueDate = draft.dueDate
   if (draft.sourceUrl.trim() !== original.sourceUrl) patch.sourceUrl = draft.sourceUrl.trim()
+  if (draft.companyUrl.trim() !== original.companyUrl) patch.companyUrl = draft.companyUrl.trim()
   if (draft.description.trim() !== original.description.trim()) patch.description = draft.description.trim()
 
   return patch
@@ -342,6 +346,18 @@ export function EditApplicationSheet({
                     placeholder="https://"
                     autoComplete="url"
                   />
+                </Field>
+
+                <Field>
+                  <FieldLabel htmlFor="edit-company-url">Company website</FieldLabel>
+                  <Input
+                    id="edit-company-url"
+                    value={draft.companyUrl}
+                    onChange={(event) => update("companyUrl", event.target.value)}
+                    placeholder="e.g. united.com"
+                    autoComplete="off"
+                  />
+                  <FieldDescription>Used to show the right company logo everywhere. Add or fix it if the logo is missing or wrong.</FieldDescription>
                 </Field>
 
                 <Field>

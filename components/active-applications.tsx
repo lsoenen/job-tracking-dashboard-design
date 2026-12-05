@@ -6,6 +6,7 @@ import { ArrowRight, Search } from "lucide-react"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { avatarTint } from "@/lib/avatar-tint"
+import { logoSrc } from "@/lib/logos"
 import { useApplications } from "@/components/applications-provider"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card"
@@ -72,7 +73,7 @@ export function ActiveApplications() {
                 <div className="flex min-w-0 items-center gap-3">
                   <Avatar className="size-8 rounded-full border-0 bg-transparent after:hidden">
                     <AvatarImage
-                      src={application.logo}
+                      src={logoSrc(application.logo)}
                       alt={`${application.company} logo`}
                       className="rounded-full object-contain"
                     />

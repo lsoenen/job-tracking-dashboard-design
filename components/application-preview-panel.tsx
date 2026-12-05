@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { avatarTint } from "@/lib/avatar-tint"
+import { logoSrc } from "@/lib/logos"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { applicationStatusClassName, safeExternalUrl } from "@/lib/application-helpers"
@@ -45,7 +46,7 @@ export function ApplicationPreviewPanel({
     >
       <div className="flex items-start gap-3 border-b border-border p-5">
         <Avatar className={`size-11 shrink-0 border border-border bg-background`}>
-          {application.logo && <AvatarImage src={application.logo} alt={`${application.company} logo`} className="object-contain p-1" />}
+          {application.logo && <AvatarImage src={logoSrc(application.logo)} alt={`${application.company} logo`} className="object-contain p-1" />}
           <AvatarFallback style={avatarTint(application.company)} className="text-xs font-medium">{application.initials}</AvatarFallback>
         </Avatar>
         <div className="min-w-0 flex-1">

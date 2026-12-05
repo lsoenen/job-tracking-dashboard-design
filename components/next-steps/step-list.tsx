@@ -14,6 +14,7 @@ import {
   Send,
 } from "lucide-react"
 
+import { CompanyAvatar as SharedCompanyAvatar } from "@/components/company-avatar"
 import { stepValues, type InterviewOutcome, type NextStepsActions, type StepValues } from "@/components/next-steps/use-next-steps"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -22,18 +23,14 @@ import { Field, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { interviewStages, type Application } from "@/lib/applications"
-import { avatarTint } from "@/lib/avatar-tint"
 import { interviewRoundLabels } from "@/lib/dashboard-metrics"
 import type { DoneItem, PastInterview, StepItem } from "@/lib/next-steps"
 
 const iso = (date: Date) => format(date, "yyyy-MM-dd")
 
+/** The same logo (or initials) the rest of the app shows for this company */
 function CompanyAvatar({ application }: { application: Application }) {
-  return (
-    <span style={avatarTint(application.company)} className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full border text-[11px] font-medium">
-      {application.initials}
-    </span>
-  )
+  return <SharedCompanyAvatar company={application.company} logo={application.logo} initials={application.initials} className="mt-0.5 border" />
 }
 
 const panelClass = "mb-3 ml-7 flex flex-col gap-4 rounded-lg border border-border bg-card p-4 shadow-sm"

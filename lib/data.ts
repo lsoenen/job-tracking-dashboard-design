@@ -49,6 +49,10 @@ type StatusEventRow = {
 
 /** Stored in applications.logo when no logo could be found, so it isn't looked up again */
 export const NO_LOGO = "none"
+/** A miss that already went through the company-name lookup, so it isn't retried */
+export const NO_LOGO_CHECKED = "none-v2"
+/** Any stored "no logo" marker */
+export const isNoLogo = (value: string | null | undefined) => value === NO_LOGO || value === NO_LOGO_CHECKED
 
 export const applicationColumns =
   "id, company, role, logo, description, source_url, company_url, canvas_job_id, status, interview_stage, applied_date, next_step, due_date"
@@ -97,8 +101,9 @@ export function applicationFromRow(row: ApplicationRow): Application {
     company: row.company,
     role: row.role,
     initials: companyInitials(row.company),
-    logo: row.logo && row.logo !== NO_LOGO ? row.logo : undefined,
-    logoPending: row.logo === null,
+    logo: row.logo && !isNoLogo(row.logo) ? row.logo : undefined,
+    // Older misses (NO_LOGO) get one more try with the company-name lookup
+    logoPending: row.logo === null || row.logo === NO_LOGO,
     description: row.description ?? undefined,
     sourceUrl: row.source_url ?? undefined,
     companyUrl: row.company_url ?? undefined,

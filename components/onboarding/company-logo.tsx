@@ -2,6 +2,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { companyInitials } from "@/lib/data"
 import { avatarTint } from "@/lib/avatar-tint"
 import { companyLogoUrl } from "@/lib/jobs/sources"
+import { logoSrc } from "@/lib/logos"
 import type { OnboardingCompany } from "@/lib/onboarding"
 import { cn } from "@/lib/utils"
 
@@ -13,7 +14,7 @@ export function CompanyLogo({
   company: Pick<OnboardingCompany, "name" | "domain">
   className?: string
 }) {
-  const src = companyLogoUrl(company.domain)
+  const src = logoSrc(companyLogoUrl(company.domain))
 
   return (
     <Avatar className={cn("size-9 rounded-lg bg-card after:rounded-lg", className)}>
