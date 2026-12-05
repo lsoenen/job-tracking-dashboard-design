@@ -269,6 +269,7 @@ function StepRow({ item, actions, highlight }: { item: StepItem; actions: NextSt
   }
 
   const initialValues = stepValues(item)
+  const urgencyClass = item.urgency === "urgent" ? "font-medium text-destructive" : item.urgency === "soon" ? "font-medium text-warning" : ""
   const editorNote =
     item.kind === "outreach" && item.outreachKind === "reach-out"
       ? "Changing the date updates the planned reach-out on this contact. Changing the wording saves it as your own step."
@@ -328,8 +329,11 @@ function StepRow({ item, actions, highlight }: { item: StepItem; actions: NextSt
           <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
             <span>{application.company}</span>
             <span aria-hidden="true">·</span>
-            {item.waiting ? <Hourglass aria-hidden="true" className="size-3.5" /> : <CalendarClock aria-hidden="true" className="size-3.5" />}
-            <span className={item.isOverdue ? "text-destructive" : undefined}>{item.dueLabel}</span>
+            <span className={`flex items-center gap-1 ${urgencyClass}`}>
+              {item.waiting ? <Hourglass aria-hidden="true" className="size-3.5" /> : <CalendarClock aria-hidden="true" className="size-3.5" />}
+              {item.dueLabel}
+              {item.urgency && <span className="sr-only">{item.urgency === "urgent" ? " (urgent)" : " (due soon)"}</span>}
+            </span>
           </p>
         </div>
         {item.action && ActionIcon && (

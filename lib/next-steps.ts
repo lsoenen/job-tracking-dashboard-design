@@ -24,6 +24,23 @@ export type StepItem = UpcomingStep & {
   task?: Task
   contactId?: string
   outreachKind?: PlannedOutreach["kind"]
+  /** "urgent" (red): overdue, today, or within a few hours. "soon" (amber): tomorrow. */
+  urgency?: Urgency
+}
+
+export type Urgency = "urgent" | "soon"
+
+/** Timed steps this close count as urgent even if they fall on tomorrow's date */
+const urgentWithinHours = 6
+
+export function urgencyOf(dueDate: string | undefined, now: Date): Urgency | undefined {
+  if (!dueDate) return undefined
+  const due = toDate(dueDate)
+  const days = differenceInCalendarDays(due, startOfDay(now))
+  if (days <= 0) return "urgent"
+  if (dueDate.length > 10 && due.getTime() - now.getTime() <= urgentWithinHours * 3_600_000) return "urgent"
+  if (days === 1) return "soon"
+  return undefined
 }
 
 export type DoneItem = { key: string; application: Application; title: string; completedAt: string; task: Task }
@@ -119,6 +136,8 @@ export function buildNextSteps({
     const { label, isOverdue } = dueLabel(due, today)
     onMe.push({ ...base, dueLabel: label, isOverdue, waiting: false })
   }
+  // Reminders to follow up aren't deadlines, so they never get an urgency color
+  for (const item of onMe) if (item.kind !== "follow-up") item.urgency = urgencyOf(item.dueDate, now)
   onMe.sort(byDue)
   waiting.sort(byDue)
 
