@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { ArrowRight } from "lucide-react"
+import { ArrowRight, CircleHelp } from "lucide-react"
 
 import { AllStepsSheet } from "@/components/next-steps/all-steps-sheet"
 import { PastInterviewPrompt, StepList } from "@/components/next-steps/step-list"
@@ -9,6 +9,7 @@ import { useNextSteps } from "@/components/next-steps/use-next-steps"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 
 /** The dashboard's Next steps: what's on you, with everything else one click away in a drawer */
 export function NextStepsCard() {
@@ -28,7 +29,23 @@ export function NextStepsCard() {
       <CardHeader>
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-base font-medium tracking-tight">Next steps</h2>
+            <div className="flex items-center gap-1.5">
+              <h2 className="text-base font-medium tracking-tight">Next steps</h2>
+              <Tooltip>
+                <TooltipTrigger
+                  aria-label="Why next steps matter"
+                  className="-m-1 rounded-full p-1 text-muted-foreground/60 transition-colors hover:text-muted-foreground focus-visible:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <CircleHelp aria-hidden="true" className="size-3.5" />
+                </TooltipTrigger>
+                <TooltipContent side="top" align="start" className="max-w-72">
+                  <p className="font-medium">Why next steps matter</p>
+                  <p className="mt-1 text-muted-foreground">
+                    Next steps keep the momentum going. Following up on time, prepping before each round, and checking in when it&apos;s quiet shows a hiring team you&apos;re genuinely invested.
+                  </p>
+                </TooltipContent>
+              </Tooltip>
+            </div>
             <CardDescription className="mt-1">Small actions. Real forward movement.</CardDescription>
           </div>
           {dueSoonCount > 0 && <Badge variant="outline" className="shrink-0">{dueSoonCount} due soon</Badge>}
