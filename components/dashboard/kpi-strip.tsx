@@ -80,7 +80,7 @@ export function KpiStrip({
       id: "total",
       label: "Total applications",
       value: String(stats.sent),
-      sub: `${stats.active} still open${range === "all" && savedCount ? ` · ${savedCount} saved` : ""}`,
+      sub: stats.sent === 0 && range === "all" ? "Add your first application" : `${stats.active} still open${range === "all" && savedCount ? ` · ${savedCount} saved` : ""}`,
       change: appliedThisWeek > 0 ? <ChangePill up label={`${appliedThisWeek} sent this week`}>{appliedThisWeek} this week</ChangePill> : undefined,
       help: { title: "Applications you’ve sent", lines: [`${stats.active} still open · ${stats.rejected} closed (not moving forward).`, "Interested roles you haven’t applied to aren’t counted."] },
     },

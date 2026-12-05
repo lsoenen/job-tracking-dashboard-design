@@ -3,10 +3,12 @@
 import { useMemo, useState } from "react"
 import Link from "next/link"
 import { differenceInCalendarDays, format, parseISO } from "date-fns"
-import { Hourglass } from "lucide-react"
+import { FileSpreadsheet, Hourglass } from "lucide-react"
 import { toast } from "sonner"
 
+import { AddApplicationSheet } from "@/components/add-application-sheet"
 import { useApplications } from "@/components/applications-provider"
+import { ImportApplicationsDialog } from "@/components/import-applications-dialog"
 import { CompanyAvatar } from "@/components/company-avatar"
 import { ApplicationsSheet, type SheetGroup } from "@/components/dashboard/applications-sheet"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -56,8 +58,10 @@ function LogoStack({ applications }: { applications: Application[] }) {
 }
 
 export function PipelineCard() {
-  const { applications, statusEvents, updateApplicationStatus } = useApplications()
+  const { applications, statusEvents, updateApplicationStatus, addApplication } = useApplications()
   const [openStage, setOpenStage] = useState<StageId | null>(null)
+  const [importOpen, setImportOpen] = useState(false)
+  const isFirstRun = applications.length === 0
   const today = new Date()
 
   const byStage = useMemo(() => {
@@ -227,6 +231,22 @@ export function PipelineCard() {
           </div>
         )}
 
+        {isFirstRun ? (
+          <div className="rounded-xl border border-dashed border-border bg-muted/40 p-4">
+            <p className="text-sm font-medium">Start with a role you’re interested in</p>
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+              Save it as Interested, or add one you’ve already applied to. Stages, waiting time and your conversion funnel appear as you go.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <AddApplicationSheet onAdd={addApplication} triggerLabel="Add your first application" />
+              <Button type="button" size="sm" variant="outline" onClick={() => setImportOpen(true)}>
+                <FileSpreadsheet data-icon="inline-start" aria-hidden="true" />
+                Import a spreadsheet
+              </Button>
+            </div>
+            <ImportApplicationsDialog open={importOpen} onOpenChange={setImportOpen} />
+          </div>
+        ) : (
         <div className="border-t border-border pt-3">
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm font-medium">How your search converts</p>
@@ -257,6 +277,7 @@ export function PipelineCard() {
             </p>
           )}
         </div>
+        )}
       </CardContent>
 
       {current && (

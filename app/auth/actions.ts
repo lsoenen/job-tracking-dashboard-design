@@ -60,7 +60,7 @@ export async function signUp(_state: AuthFormState, formData: FormData): Promise
     password,
     options: {
       data: { full_name: fullName },
-      emailRedirectTo: `${await siteOrigin()}/auth/callback?next=/onboarding`,
+      emailRedirectTo: `${await siteOrigin()}/auth/callback?next=/`,
     },
   })
 
@@ -70,7 +70,7 @@ export async function signUp(_state: AuthFormState, formData: FormData): Promise
   }
 
   // If email confirmation is turned off in Supabase, the user is signed in immediately
-  if (data.session) redirect("/onboarding")
+  if (data.session) redirect("/")
 
   return { message: `Check ${email} for a link to confirm your account.`, email }
 }

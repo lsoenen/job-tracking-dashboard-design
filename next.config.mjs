@@ -4,8 +4,14 @@ const nextConfig = {
     unoptimized: true,
   },
   async redirects() {
-    // Canvas was renamed Matches
-    return [{ source: "/canvas", destination: "/matches", permanent: false }]
+    // Matches and onboarding are paused: send their links to the dashboard (temporary, so they can return)
+    return [
+      { source: "/canvas", destination: "/", permanent: false },
+      { source: "/matches", destination: "/", permanent: false },
+      { source: "/matches/:path*", destination: "/", permanent: false },
+      { source: "/onboarding", destination: "/", permanent: false },
+      { source: "/onboarding/:path*", destination: "/", permanent: false },
+    ]
   },
   async headers() {
     return [

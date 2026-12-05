@@ -2,13 +2,11 @@
 
 import { useState } from "react"
 import Link from "next/link"
-import { BriefcaseBusiness, ChartNoAxesCombined, Inbox, MessageSquareText, PanelLeftClose, PanelLeftOpen } from "lucide-react"
+import { BriefcaseBusiness, ChartNoAxesCombined, MessageSquareText, PanelLeftClose, PanelLeftOpen } from "lucide-react"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { useApplications } from "@/components/applications-provider"
-import { useMatchesCount } from "@/components/matches-count-provider"
-import { matchesLimit } from "@/lib/job-preferences"
 import { useJobProfile } from "@/components/job-profile-provider"
 import { isInterviewStatus } from "@/lib/applications"
 import { profileInitials } from "@/lib/job-profile"
@@ -24,9 +22,8 @@ const navigation: {
   count?: string
   comingSoon?: boolean
 }[] = [
-  // In the order of a search: find roles, track them, prepare for interviews
+  // In the order of a search: track roles, prepare for interviews (Matches is paused for now)
   { id: "overview", label: "Overview", href: "/", icon: ChartNoAxesCombined },
-  { id: "matches", label: "Matches", href: "/matches", icon: Inbox },
   { id: "applications", label: "Applications", href: "/applications", icon: BriefcaseBusiness },
   { id: "interview", label: "Interview", href: "/interviews", icon: MessageSquareText },
 ]
@@ -51,9 +48,6 @@ export function DashboardSidebar({ activePage }: { activePage: DashboardPage }) 
   const displayName = profile.fullName.trim() || email
   const interviewCount = applications.filter((application) => isInterviewStatus(application.status)).length.toString()
   const applicationCount = applications.length.toString()
-  const { count: matchesTotal } = useMatchesCount()
-  // Matches lists at most matchesLimit jobs, so a full page means there may be more
-  const matchesCount = matchesTotal === null ? undefined : matchesTotal >= matchesLimit ? `${matchesLimit}+` : matchesTotal.toString()
 
   return (
     <aside
@@ -93,9 +87,7 @@ export function DashboardSidebar({ activePage }: { activePage: DashboardPage }) 
                 ? interviewCount
                 : item.id === "applications"
                   ? applicationCount
-                  : item.id === "matches"
-                    ? matchesCount
-                    : item.count
+                  : item.count
             const itemLabelClassName = collapsed
               ? "hidden"
               : "hidden min-w-0 overflow-hidden text-ellipsis whitespace-nowrap transition-[max-width,opacity] duration-200 md:inline-block md:max-w-[9rem] md:opacity-100"
