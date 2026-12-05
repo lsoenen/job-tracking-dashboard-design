@@ -78,7 +78,7 @@ export function useContactActivity() {
 }
 
 /** Recruiters logged across all applications, for follow-up nudges on the dashboard */
-export function useRecruiterContacts() {
+export function useRecruiterContacts(version = 0) {
   const [recruiters, setRecruiters] = useState<RecruiterContact[]>([])
 
   useEffect(() => {
@@ -117,7 +117,7 @@ export function useRecruiterContacts() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [version])
 
   return recruiters
 }
@@ -126,7 +126,7 @@ export function useRecruiterContacts() {
  * Contacts across all applications with a dated next move: a planned first reach-out, or a
  * follow-up a few days after reaching out without a reply
  */
-export function usePlannedOutreach() {
+export function usePlannedOutreach(version = 0) {
   const [outreach, setOutreach] = useState<PlannedOutreach[]>([])
 
   useEffect(() => {
@@ -165,7 +165,7 @@ export function usePlannedOutreach() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [version])
 
   return outreach
 }

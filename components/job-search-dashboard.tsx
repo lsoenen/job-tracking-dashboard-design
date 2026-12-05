@@ -1,33 +1,26 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import Link from "next/link"
 import {
   ArrowRight,
   CalendarDays,
   ChartNoAxesCombined,
-  Clock3,
   Info,
-  MailCheck,
-  MessageSquareText,
-  Send,
 } from "lucide-react"
 
 import { ApplicationActivityChart } from "@/components/application-activity-chart"
 import { useApplications } from "@/components/applications-provider"
-import { avatarTint } from "@/lib/avatar-tint"
 import { useJobProfile } from "@/components/job-profile-provider"
 import {
   dashboardRanges,
   getApplicationMetrics,
   getAppliedThisWeek,
-  getUpcomingSteps,
   responseWindowDays,
   type DashboardRange,
 } from "@/lib/dashboard-metrics"
 import { DashboardSidebar } from "@/components/dashboard-sidebar"
 import { ActiveApplications } from "@/components/active-applications"
-import { usePlannedOutreach, useRecruiterContacts } from "@/components/use-application-contacts"
+import { NextStepsCard } from "@/components/next-steps/next-steps-card"
 import { ApplicationOutcomes } from "@/components/application-outcomes"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -106,93 +99,6 @@ function MetricCard({ metric }: { metric: DashboardMetric }) {
   )
 }
 
-function NextSteps() {
-  const { applications } = useApplications()
-  const outreach = usePlannedOutreach()
-  const recruiters = useRecruiterContacts()
-  const { steps, dueSoonCount } = getUpcomingSteps(applications, outreach, recruiters)
-  // About three steps fit before the list scrolls
-  const isScrollable = steps.length > 3
-
-  return (
-    <Card id="next-steps" className="border-border shadow-none">
-      <CardHeader>
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2 className="text-base font-medium tracking-tight">Next steps</h2>
-            <CardDescription className="mt-1">Small actions. Real forward movement.</CardDescription>
-          </div>
-          {dueSoonCount > 0 && <Badge variant="outline" className="shrink-0">{dueSoonCount} due soon</Badge>}
-        </div>
-      </CardHeader>
-      <CardContent>
-        {steps.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            No next steps yet. Add a next step to an application, or a reach-out date to a contact, to see it here.
-          </p>
-        ) : (
-          <>
-          <div
-            role={isScrollable ? "region" : undefined}
-            aria-label={isScrollable ? `All ${steps.length} next steps, scrollable` : undefined}
-            tabIndex={isScrollable ? 0 : undefined}
-            className={isScrollable ? "-mx-2 max-h-[15.5rem] overflow-y-auto overscroll-contain rounded-md px-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring" : undefined}
-          >
-          <ol aria-label="Upcoming job-search tasks" className="flex flex-col divide-y divide-border">
-            {steps.map(({ key, application, title, href, dueLabel, isOverdue, action }, index) => (
-              <li key={key} className={`flex gap-3 py-4 first:pt-0 last:pb-0 ${index === 0 ? "-mx-2 rounded-md bg-primary/[0.04] px-2" : ""}`}>
-                <span
-                  style={avatarTint(application.company)}
-                  className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full border text-[11px] font-medium"
-                >
-                  {application.initials}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <Link href={href} className="text-sm font-medium leading-snug hover:underline">
-                    {title}
-                  </Link>
-                  <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
-                    <span>{application.company}</span>
-                    <span aria-hidden="true">·</span>
-                    <Clock3 aria-hidden="true" className="size-3.5" />
-                    <span className={isOverdue ? "text-destructive" : undefined}>{dueLabel}</span>
-                  </p>
-                </div>
-                {action && (
-                  <Link
-                    href={action.href}
-                    aria-label={`${action.label}: ${title}, ${application.company}`}
-                    className={`${buttonVariants({ variant: "outline", size: "sm" })} shrink-0 self-center shadow-xs`}
-                  >
-                    {action.kind === "practice" ? (
-                      <MessageSquareText data-icon="inline-start" aria-hidden="true" />
-                    ) : action.kind === "follow-up" ? (
-                      <MailCheck data-icon="inline-start" aria-hidden="true" />
-                    ) : (
-                      <Send data-icon="inline-start" aria-hidden="true" />
-                    )}
-                    {action.label}
-                  </Link>
-                )}
-              </li>
-            ))}
-          </ol>
-          </div>
-          {isScrollable && (
-            <p className="mt-3 border-t border-border pt-3 text-xs text-muted-foreground">
-              {steps.length} next steps · scroll to see them all
-            </p>
-          )}
-          </>
-        )}
-        <a href="#applications" className={`${buttonVariants({ variant: "link", size: "sm" })} mt-5 h-auto px-0 text-foreground`}>
-          View active applications
-          <ArrowRight data-icon="inline-end" />
-        </a>
-      </CardContent>
-    </Card>
-  )
-}
 
 export function JobSearchDashboard() {
   const { applications, statusEvents } = useApplications()
@@ -344,7 +250,7 @@ export function JobSearchDashboard() {
                 <ApplicationOutcomes />
               </CardContent>
             </Card>
-            <NextSteps />
+            <NextStepsCard />
           </section>
 
           <section aria-label="Active applications and activity" className="grid items-start gap-4 xl:grid-cols-2">

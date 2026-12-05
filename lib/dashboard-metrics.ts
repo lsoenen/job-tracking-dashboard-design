@@ -7,7 +7,7 @@ const responseStatuses = new Set<ApplicationStatus>(["Interviewing", "Take-home"
 
 const weekOptions = { weekStartsOn: 1 } as const // Monday
 
-function toDate(value: string) {
+export function toDate(value: string) {
   // Plain dates (yyyy-MM-dd) are treated as local dates; timestamps keep their time zone.
   return value.length === 10 ? parseISO(value) : new Date(value)
 }
@@ -105,7 +105,7 @@ export type PlannedOutreach = {
 /** Stop suggesting a contact follow-up this many days after it was due */
 const contactFollowUpWindowDays = 14
 
-function dueLabel(dueDate: string | undefined, today: Date) {
+export function dueLabel(dueDate: string | undefined, today: Date) {
   if (!dueDate) return { label: "No date set", isOverdue: false }
 
   const date = toDate(dueDate)
@@ -119,7 +119,7 @@ function dueLabel(dueDate: string | undefined, today: Date) {
   return { label: `${format(date, "EEE, MMM d")}${time}`, isOverdue: false }
 }
 
-const interviewRoundLabels: Record<NonNullable<Application["interviewStage"]>, string> = {
+export const interviewRoundLabels: Record<NonNullable<Application["interviewStage"]>, string> = {
   recruiter: "Recruiter screen",
   "hiring-manager": "Hiring manager interview",
   "team-technical-case": "Team, technical, or case interview",
