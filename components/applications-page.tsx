@@ -10,7 +10,7 @@ export function ApplicationsPage() {
           <section aria-labelledby="page-title" className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
               <h1 id="page-title" className="text-[28px] font-semibold tracking-tight sm:text-[32px]">Applications</h1>
-              <p className="mt-2 text-sm text-muted-foreground">Track roles you’re interested in or have applied to, along with their stages and next steps. Changes are session-only in this prototype.</p>
+              <p className="mt-2 text-sm text-muted-foreground">Track roles you’re interested in or have applied to, along with their stages and next steps.</p>
             </div>
           </section>
           <ApplicationsTable />

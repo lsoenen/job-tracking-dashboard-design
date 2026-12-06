@@ -14,6 +14,7 @@ import { ApplicationsSheet, type SheetGroup } from "@/components/dashboard/appli
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card"
 import { getNextStep } from "@/lib/application-activity"
+import { staleApplicationsHref } from "@/lib/application-table"
 import type { Application, ApplicationStatus } from "@/lib/applications"
 import { getApplicationMetrics, interviewRoundLabels, minEligibleForChange, toDate } from "@/lib/dashboard-metrics"
 import { cn } from "@/lib/utils"
@@ -225,9 +226,9 @@ export function PipelineCard() {
                 {dated < byStage.awaiting.length ? ` · ${byStage.awaiting.length - dated} without a date` : ""}
               </p>
             </div>
-            <Button type="button" size="sm" variant="outline" className="shrink-0 border-warning/40 bg-card" onClick={() => setOpenStage("awaiting")}>
+            <Link href={staleApplicationsHref} className={cn(buttonVariants({ size: "sm", variant: "outline" }), "shrink-0 border-warning/40 bg-card")}>
               Review {buckets.stale.length}
-            </Button>
+            </Link>
           </div>
         )}
 
