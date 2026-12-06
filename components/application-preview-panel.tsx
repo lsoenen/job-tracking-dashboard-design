@@ -6,11 +6,13 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { differenceInCalendarDays, format, parseISO } from "date-fns"
-import { ArrowUp, ArrowDown, ArrowUpRight, CalendarDays, Plus, Trash2, X } from "lucide-react"
+import { ArrowUp, ArrowDown, ArrowUpRight, CalendarDays, Check, Plus, Trash2, X } from "lucide-react"
 
 import { useApplications } from "@/components/applications-provider"
 import { ApplicationStatusControl } from "@/components/application-status-control"
 import { CompanyAvatar } from "@/components/company-avatar"
+import { useCompleteNextSteps } from "@/components/next-steps/use-complete-next-steps"
+import { Checkbox } from "@/components/ui/checkbox"
 import { useApplicationContacts } from "@/components/use-application-contacts"
 import { useApplicationDetails } from "@/components/use-application-details"
 import { Input } from "@/components/ui/input"
@@ -101,6 +103,17 @@ export function ApplicationPreviewPanel({
     setStepText(savedStep)
     setStepDue(application.dueDate ?? "")
   }, [editing, savedStep, application.dueDate])
+
+  const completeNextSteps = useCompleteNextSteps()
+  const [completing, setCompleting] = useState(false)
+  const [justCompleted, setJustCompleted] = useState(false)
+
+  async function markDone() {
+    setCompleting(true)
+    const done = await completeNextSteps([application])
+    setCompleting(false)
+    if (done) setJustCompleted(true)
+  }
 
   async function saveStep() {
     const text = stepText.trim()
@@ -256,31 +269,47 @@ export function ApplicationPreviewPanel({
               </div>
             </form>
           ) : savedStep ? (
-            <button
-              type="button"
-              onClick={() => setEditing(true)}
-              aria-label={`Next step: ${savedStep}${due ? `, ${due.label}` : ""}. Edit`}
+            <div
               className={cn(
-                "flex flex-col gap-0.5 rounded-lg border px-4 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                "flex items-start gap-3 rounded-lg border py-3 pr-3 pl-4 transition-colors",
                 due?.tone === "overdue"
-                  ? "border-destructive/25 bg-destructive/[0.05] hover:bg-destructive/[0.08]"
+                  ? "border-destructive/25 bg-destructive/[0.05]"
                   : due?.tone === "soon"
-                    ? "border-warning/35 bg-warning/10 hover:bg-warning/15"
-                    : "border-border bg-muted/40 hover:bg-muted/70",
+                    ? "border-warning/35 bg-warning/10"
+                    : "border-border bg-muted/40",
               )}
             >
-              <span className="text-sm font-medium text-foreground">{savedStep}</span>
-              {due && (
-                <span
-                  className={cn(
-                    "text-xs",
-                    due.tone === "overdue" ? "text-destructive" : due.tone === "soon" ? "text-warning" : "text-muted-foreground",
-                  )}
-                >
-                  {due.label}
-                </span>
-              )}
-            </button>
+              <Checkbox
+                checked={completing}
+                disabled={completing}
+                onCheckedChange={() => void markDone()}
+                aria-label={`Mark done: ${savedStep}`}
+                className="mt-0.5 rounded-full border-muted-foreground/50 bg-background hover:border-primary"
+              />
+              <button
+                type="button"
+                onClick={() => setEditing(true)}
+                aria-label={`Next step: ${savedStep}${due ? `, ${due.label}` : ""}. Edit`}
+                title="Edit next step"
+                className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-sm text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
+                <span className="text-sm font-medium text-foreground">{savedStep}</span>
+                {due && (
+                  <span
+                    className={cn(
+                      "text-xs",
+                      due.tone === "overdue" ? "text-destructive" : due.tone === "soon" ? "text-warning" : "text-muted-foreground",
+                    )}
+                  >
+                    {due.label}
+                  </span>
+                )}
+              </button>
+              <Button type="button" variant="outline" size="sm" className="shrink-0 bg-background" disabled={completing} onClick={() => void markDone()}>
+                <Check data-icon="inline-start" aria-hidden="true" />
+                Mark done
+              </Button>
+            </div>
           ) : (
             <button
               type="button"
@@ -288,7 +317,7 @@ export function ApplicationPreviewPanel({
               className="flex items-center gap-1.5 rounded-lg border border-dashed border-border px-4 py-3 text-left text-sm font-medium text-primary hover:bg-primary/[0.04] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
               <Plus aria-hidden="true" className="size-4" />
-              Add a next step
+              {justCompleted ? "Done. Add the next step" : "Add a next step"}
             </button>
           )}
         </section>

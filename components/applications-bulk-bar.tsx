@@ -1,16 +1,18 @@
 "use client"
 
 import { useState } from "react"
-import { ChevronDown, ListPlus, Trash2, X } from "lucide-react"
+import { CheckCheck, ChevronDown, ListPlus, Trash2, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { useApplications } from "@/components/applications-provider"
+import { useCompleteNextSteps } from "@/components/next-steps/use-complete-next-steps"
 import { StatusLabel } from "@/components/status-label"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { getNextStep } from "@/lib/application-activity"
 import { applicationStatuses, statusLabel, type Application, type ApplicationStatus } from "@/lib/applications"
 
 const barButton = "h-8 rounded-lg px-2.5 text-[13px] font-medium text-background hover:bg-background/10 hover:text-background"
@@ -22,7 +24,9 @@ export function ApplicationsBulkBar({ selected, onClear }: { selected: Applicati
   const [stepOpen, setStepOpen] = useState(false)
   const [stepText, setStepText] = useState("")
   const [stepDue, setStepDue] = useState("")
+  const completeNextSteps = useCompleteNextSteps()
   const count = selected.length
+  const withSteps = selected.filter((application) => getNextStep(application)).length
   const noun = count === 1 ? "application" : "applications"
 
   function moveTo(status: ApplicationStatus) {
@@ -87,6 +91,20 @@ export function ApplicationsBulkBar({ selected, onClear }: { selected: Applicati
         <Button type="button" variant="ghost" className={barButton} onClick={() => moveTo("Not moving forward")}>
           Mark not moving forward
         </Button>
+
+        {withSteps > 0 && (
+          <Button
+            type="button"
+            variant="ghost"
+            className={barButton}
+            onClick={async () => {
+              if (await completeNextSteps(selected)) onClear()
+            }}
+          >
+            <CheckCheck data-icon="inline-start" aria-hidden="true" />
+            Mark {withSteps === 1 ? "next step" : `${withSteps} next steps`} done
+          </Button>
+        )}
 
         <Popover open={stepOpen} onOpenChange={setStepOpen}>
           <PopoverTrigger render={<Button type="button" variant="ghost" className={barButton} />}>

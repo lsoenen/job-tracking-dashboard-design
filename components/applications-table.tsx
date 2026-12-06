@@ -41,6 +41,7 @@ import { CompanyAvatar, LogoAttribution } from "@/components/company-avatar"
 import { DeleteApplicationDialog } from "@/components/delete-application-dialog"
 import { EditApplicationSheet } from "@/components/edit-application-sheet"
 import { ImportApplicationsDialog } from "@/components/import-applications-dialog"
+import { useCompleteNextSteps } from "@/components/next-steps/use-complete-next-steps"
 import { useContactActivity } from "@/components/use-application-contacts"
 import { formatLocation, useApplicationLocations } from "@/components/use-application-locations"
 import { Button } from "@/components/ui/button"
@@ -96,6 +97,7 @@ export function ApplicationsTable() {
     statusEvents,
   } = useApplications()
   const contactActivity = useContactActivity()
+  const completeNextSteps = useCompleteNextSteps()
   const locations = useApplicationLocations(applicationRows)
 
   const [view, setView] = useState<TableState>(defaultTableState)
@@ -295,7 +297,7 @@ export function ApplicationsTable() {
       aria-sort={view.sort.key === "nextStep" ? (view.sort.direction === "asc" ? "ascending" : "descending") : undefined}
       className={cn(className, view.sort.key === "nextStep" && "text-foreground")}
     >
-      <span className="inline-flex items-center gap-1">
+      <span className="inline-flex items-center gap-1 pl-6">
         Next step
         {view.sort.key === "nextStep" &&
           (view.sort.direction === "asc" ? <ArrowUp aria-hidden="true" className="size-3" /> : <ArrowDown aria-hidden="true" className="size-3" />)}
@@ -588,7 +590,15 @@ export function ApplicationsTable() {
 
                     // Two single lines, like the spec: the step, then when it's due (never wraps)
                     const nextStepCell = nextStep ? (
-                      <>
+                      <div className="flex min-w-0 items-start gap-2">
+                        <Checkbox
+                          checked={false}
+                          onCheckedChange={() => void completeNextSteps([application])}
+                          aria-label={`Mark done: ${nextStep.text}, ${company}`}
+                          title="Mark done"
+                          className="mt-0.5 rounded-full border-muted-foreground/40 transition-colors group-hover/row:border-muted-foreground hover:border-primary"
+                        />
+                        <div className="min-w-0 flex-1">
                         <p title={nextStep.text} className="truncate text-[13px] leading-[19px] text-foreground">{nextStep.text}</p>
                         {nextStep.dueLabel && (
                           <p
@@ -600,9 +610,10 @@ export function ApplicationsTable() {
                             {nextStep.dueLabel}
                           </p>
                         )}
-                      </>
+                        </div>
+                      </div>
                     ) : (
-                      <div className="flex flex-col items-start whitespace-nowrap">
+                      <div className="flex flex-col items-start pl-6 whitespace-nowrap">
                         <span className="text-[13px] leading-[19px] text-muted-foreground">No next step</span>
                         <button
                           type="button"
@@ -773,6 +784,12 @@ export function ApplicationsTable() {
                                     <ArrowUpRight aria-hidden="true" />
                                     Open full page
                                   </DropdownMenuItem>
+                                  {nextStep && (
+                                    <DropdownMenuItem onClick={() => void completeNextSteps([application])}>
+                                      <Check aria-hidden="true" />
+                                      Mark next step done
+                                    </DropdownMenuItem>
+                                  )}
                                   <DropdownMenuItem onClick={() => setEditingId(application.id)}>
                                     <Pencil aria-hidden="true" />
                                     Edit
