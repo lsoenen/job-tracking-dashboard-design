@@ -12,6 +12,8 @@ import Link from "next/link"
 import { toast } from "sonner"
 import { format, parseISO } from "date-fns"
 import {
+  ArrowDown,
+  ArrowUp,
   ArrowUpRight,
   Check,
   Clock,
@@ -302,7 +304,7 @@ export function ApplicationsTable() {
     <div className="flex flex-col gap-4">
       {/* Stage tabs and the list / board switch */}
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div role="tablist" aria-label="Filter by stage" className="-mb-px flex gap-1 overflow-x-auto">
+        <div role="tablist" aria-label="Filter by stage" className="flex max-w-full overflow-x-auto rounded-lg bg-muted p-0.5">
           {stageTabs.map((tab) => {
             const active = view.tab === tab.id
             return (
@@ -313,26 +315,18 @@ export function ApplicationsTable() {
                 aria-selected={active}
                 onClick={() => changeTab(tab.id)}
                 className={cn(
-                  "relative flex h-9 items-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
-                  active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+                  "flex h-7 items-center gap-1 rounded-md px-2.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                  active ? "bg-background text-foreground shadow-xs" : "text-foreground/80 hover:text-foreground",
                 )}
               >
                 {tab.label}
-                <span
-                  className={cn(
-                    "rounded-full px-1.5 py-px text-[11px] tabular-nums",
-                    active ? "bg-foreground text-background" : "bg-muted text-muted-foreground",
-                  )}
-                >
-                  {tabCounts[tab.id]}
-                </span>
-                {active && <span aria-hidden="true" className="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-foreground" />}
+                <span className={cn("tabular-nums", active ? "text-foreground" : "text-muted-foreground")}>{tabCounts[tab.id]}</span>
               </button>
             )
           })}
         </div>
 
-        <div role="group" aria-label="Layout" className="flex rounded-lg border border-border bg-muted/50 p-0.5">
+        <div role="group" aria-label="Layout" className="flex rounded-lg bg-muted p-0.5">
           {(
             [
               { id: "list", label: "List", icon: List },
@@ -359,7 +353,8 @@ export function ApplicationsTable() {
         </div>
       </div>
 
-      <Card className="gap-0 overflow-visible py-0 shadow-none">
+      <div className={cn(compact && "grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]")}>
+      <Card className="min-w-0 gap-0 overflow-visible py-0 shadow-none">
         {/* Search, filters, sort and add */}
         <div className="flex flex-col gap-3 border-b border-border p-3 sm:p-4">
           <div className="flex flex-wrap items-center gap-2">
@@ -437,6 +432,7 @@ export function ApplicationsTable() {
               </PopoverContent>
             </Popover>
 
+            {!compact && (
             <DropdownMenu>
               <DropdownMenuTrigger render={<Button type="button" variant="outline" size="sm" className="h-8" />}>
                 <SlidersHorizontal data-icon="inline-start" aria-hidden="true" />
@@ -457,8 +453,9 @@ export function ApplicationsTable() {
                 })}
               </DropdownMenuContent>
             </DropdownMenu>
+            )}
 
-            <div className="ml-auto flex gap-2">
+            <div className={cn("ml-auto flex gap-2", compact && "hidden")}>
               <AddApplicationSheet onAdd={addApplication} />
               <DropdownMenu>
                 <DropdownMenuTrigger
@@ -512,7 +509,7 @@ export function ApplicationsTable() {
             onOpen={(id) => openPreview(id)}
           />
         ) : (
-          <div className={cn(compact && "grid grid-cols-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]")}>
+          <div>
             <div className="min-w-0">
               <div ref={stickySentinel} aria-hidden="true" className="h-px" />
               <table className="-mt-px w-full table-fixed text-left text-sm">
@@ -526,6 +523,7 @@ export function ApplicationsTable() {
                   )}
                 >
                   <tr className="border-b border-border">
+                    {!compact && (
                     <th scope="col" className="w-10 py-2.5 pl-3 sm:pl-4">
                       <Checkbox
                         aria-label={allSelected ? "Deselect all applications" : "Select all applications"}
@@ -537,11 +535,22 @@ export function ApplicationsTable() {
                         }
                       />
                     </th>
+                    )}
                     {compact ? (
                       <>
-                        <th scope="col" className="w-[48%] px-2 py-2.5 font-medium sm:px-3">Application</th>
-                        <th scope="col" className="w-[24%] px-2 py-2.5 font-medium sm:px-3">Stage</th>
-                        <th scope="col" className="px-2 py-2.5 font-medium sm:px-3">Next step</th>
+                        <th scope="col" className="w-[42%] py-2.5 pr-2 pl-4 font-medium">Company &amp; role</th>
+                        <th scope="col" className="w-[28%] px-2 py-2.5 font-medium sm:px-3">Stage</th>
+                        <th
+                          scope="col"
+                          aria-sort={view.sort.key === "nextStep" ? (view.sort.direction === "asc" ? "ascending" : "descending") : undefined}
+                          className={cn("px-2 py-2.5 font-medium sm:px-3", view.sort.key === "nextStep" && "text-foreground")}
+                        >
+                          <span className="inline-flex items-center gap-1">
+                            Next step
+                            {view.sort.key === "nextStep" &&
+                              (view.sort.direction === "asc" ? <ArrowUp aria-hidden="true" className="size-3" /> : <ArrowDown aria-hidden="true" className="size-3" />)}
+                          </span>
+                        </th>
                       </>
                     ) : (
                       <>
@@ -620,6 +629,7 @@ export function ApplicationsTable() {
                           isCursor && "bg-muted/50 shadow-[inset_3px_0_0_var(--border)]",
                         )}
                       >
+                        {!compact && (
                         <td className="py-3 pl-3 align-middle sm:pl-4">
                           <Checkbox
                             aria-label={`Select ${application.role} at ${company}`}
@@ -634,8 +644,9 @@ export function ApplicationsTable() {
                             }
                           />
                         </td>
+                        )}
 
-                        <td className="overflow-hidden px-2 py-3 sm:px-3">
+                        <td className={cn("overflow-hidden py-3", compact ? "pr-2 pl-4" : "px-2 sm:px-3")}>
                           <button
                             type="button"
                             onClick={() => openPreview(application.id)}
@@ -772,7 +783,7 @@ export function ApplicationsTable() {
                   })}
                   {visibleApplications.length === 0 && (
                     <tr>
-                      <td colSpan={compact ? 4 : 8} className="px-3 py-12 text-center text-sm text-muted-foreground">
+                      <td colSpan={compact ? 3 : 8} className="px-3 py-12 text-center text-sm text-muted-foreground">
                         <p role="status">
                           {applicationRows.length === 0
                             ? "No roles in your tracker yet. Add an application to get started."
@@ -798,11 +809,6 @@ export function ApplicationsTable() {
               </table>
             </div>
 
-            {compact && preview && (
-              <div className="border-t border-border lg:sticky lg:top-0 lg:max-h-dvh lg:self-start lg:overflow-y-auto lg:border-t-0 lg:border-l">
-                {preview}
-              </div>
-            )}
           </div>
         )}
 
@@ -810,7 +816,7 @@ export function ApplicationsTable() {
           <p>
             Showing {visibleApplications.length} of {applicationRows.length} · sorted by {sortOption.short.toLowerCase()}
           </p>
-          {view.view === "list" && (
+          {view.view === "list" && !compact && (
             <p className="hidden items-center gap-1.5 lg:flex" aria-hidden="true">
               <Kbd>↑</Kbd>
               <Kbd>↓</Kbd> move
@@ -823,6 +829,11 @@ export function ApplicationsTable() {
           <LogoAttribution />
         </div>
       </Card>
+
+      {compact && preview && (
+        <Card className="min-w-0 gap-0 py-0 shadow-none lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto">{preview}</Card>
+      )}
+      </div>
 
       {view.view === "board" && (
         <Sheet open={Boolean(previewApplication)} onOpenChange={(open) => !open && setPreviewId(null)}>
