@@ -4,13 +4,10 @@ import { useState } from "react"
 import Link from "next/link"
 import { BriefcaseBusiness, ChartNoAxesCombined, MessageSquareText, PanelLeftClose, PanelLeftOpen } from "lucide-react"
 
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { AccountMenu } from "@/components/account-menu"
 import { Button } from "@/components/ui/button"
 import { useApplications } from "@/components/applications-provider"
-import { useJobProfile } from "@/components/job-profile-provider"
 import { isInterviewStatus } from "@/lib/applications"
-import { profileInitials } from "@/lib/job-profile"
-import { avatarTint } from "@/lib/avatar-tint"
 
 type DashboardPage = "overview" | "matches" | "applications" | "interview" | "account"
 
@@ -43,9 +40,7 @@ function PursuitLogo({ collapsed }: { collapsed: boolean }) {
 
 export function DashboardSidebar({ activePage }: { activePage: DashboardPage }) {
   const [collapsed, setCollapsed] = useState(false)
-  const { profile, email, avatarUrl } = useJobProfile()
   const { applications } = useApplications()
-  const displayName = profile.fullName.trim() || email
   const interviewCount = applications.filter((application) => isInterviewStatus(application.status)).length.toString()
   const applicationCount = applications.length.toString()
 
@@ -124,27 +119,10 @@ export function DashboardSidebar({ activePage }: { activePage: DashboardPage }) 
         </nav>
       </div>
 
-      <div className={`mt-auto pb-5 pt-8 transition-all duration-300 ${collapsed ? "px-2 md:px-2" : "px-2 md:px-6"}`}>
-        <Link
-          href="/account"
-          aria-label={`Account: ${displayName}`}
-          aria-current={activePage === "account" ? "page" : undefined}
-          title={collapsed ? `Account: ${displayName}` : undefined}
-          className={`flex items-center gap-3 rounded-md border-t border-border pt-4 transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring ${collapsed ? "justify-center" : "justify-center md:justify-start"}`}
-        >
-          <Avatar className="size-8 shrink-0 border border-border">
-            {avatarUrl && <AvatarImage src={avatarUrl} alt="" />}
-            <AvatarFallback style={avatarTint(displayName)} className="text-[10px] font-medium">
-              {profileInitials(displayName) || "?"}
-            </AvatarFallback>
-          </Avatar>
-          {!collapsed && (
-            <div className="hidden min-w-0 md:block">
-              <p className="truncate text-xs font-medium">{displayName}</p>
-              <p className="truncate text-[11px] text-muted-foreground">{profile.headline || "Add your profile"}</p>
-            </div>
-          )}
-        </Link>
+      <div className={`mt-auto pb-5 pt-8 transition-all duration-300 ${collapsed ? "px-2 md:px-2" : "px-2 md:px-4"}`}>
+        <div className="border-t border-border pt-3">
+          <AccountMenu collapsed={collapsed} active={activePage === "account"} />
+        </div>
         {!collapsed && <p className="mt-5 hidden text-[11px] text-muted-foreground md:block">Your search, on your terms.</p>}
       </div>
     </aside>
