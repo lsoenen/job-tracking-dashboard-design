@@ -18,12 +18,10 @@ import {
   Check,
   Clock,
   Ellipsis,
-  ExternalLink,
   FileSpreadsheet,
   Kanban,
   List,
   ListFilter,
-  ListPlus,
   Pencil,
   Plus,
   Search,
@@ -75,6 +73,10 @@ import { parseCompanyListing } from "@/lib/networking"
 import { cn } from "cn"
 
 const savedViewKey = "applications-table-view-v2"
+
+/** Row actions that only show on hover or focus (and always on touch screens); "⋯" always shows */
+const rowHoverOnly =
+  "opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
 
 /** Typing, a menu or a dialog has the keyboard: leave arrow keys and Esc alone */
 function keyboardBusy(target: EventTarget | null) {
@@ -287,6 +289,20 @@ export function ApplicationsTable() {
   const hasFilters = activeChips.length > 0 || Boolean(view.query.trim())
   const tabStageOptions = tabStatuses(view.tab)
 
+  const nextStepHeader = (className: string) => (
+    <th
+      scope="col"
+      aria-sort={view.sort.key === "nextStep" ? (view.sort.direction === "asc" ? "ascending" : "descending") : undefined}
+      className={cn(className, view.sort.key === "nextStep" && "text-foreground")}
+    >
+      <span className="inline-flex items-center gap-1">
+        Next step
+        {view.sort.key === "nextStep" &&
+          (view.sort.direction === "asc" ? <ArrowUp aria-hidden="true" className="size-3" /> : <ArrowDown aria-hidden="true" className="size-3" />)}
+      </span>
+    </th>
+  )
+
   const preview = previewApplication && (
     <ApplicationPreviewPanel
       key={previewApplication.id}
@@ -304,7 +320,7 @@ export function ApplicationsTable() {
     <div className="flex flex-col gap-4">
       {/* Stage tabs and the list / board switch */}
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div role="tablist" aria-label="Filter by stage" className="flex max-w-full overflow-x-auto rounded-lg bg-muted p-0.5">
+        <div role="tablist" aria-label="Filter by stage" className="flex max-w-full overflow-x-auto rounded-lg bg-muted p-[3px]">
           {stageTabs.map((tab) => {
             const active = view.tab === tab.id
             return (
@@ -326,7 +342,7 @@ export function ApplicationsTable() {
           })}
         </div>
 
-        <div role="group" aria-label="Layout" className="flex rounded-lg bg-muted p-0.5">
+        <div role="group" aria-label="Layout" className="flex rounded-lg bg-muted p-[3px]">
           {(
             [
               { id: "list", label: "List", icon: List },
@@ -518,13 +534,13 @@ export function ApplicationsTable() {
                 </caption>
                 <thead
                   className={cn(
-                    "sticky top-0 z-10 bg-muted text-xs text-muted-foreground transition-shadow",
+                    "sticky top-0 z-10 bg-muted text-[13px] text-muted-foreground transition-shadow [&_th]:h-[41px] [&_th]:py-0 [&_th]:align-middle [&_th]:font-medium [&_th]:whitespace-nowrap",
                     headerStuck && "shadow-[0_6px_12px_-6px_rgb(0_0_0/0.18)]",
                   )}
                 >
                   <tr className="border-b border-border">
                     {!compact && (
-                    <th scope="col" className="w-10 py-2.5 pl-3 sm:pl-4">
+                    <th scope="col" className="w-12 pr-3 pl-4">
                       <Checkbox
                         aria-label={allSelected ? "Deselect all applications" : "Select all applications"}
                         checked={allSelected}
@@ -538,29 +554,20 @@ export function ApplicationsTable() {
                     )}
                     {compact ? (
                       <>
-                        <th scope="col" className="w-[42%] py-2.5 pr-2 pl-4 font-medium">Company &amp; role</th>
-                        <th scope="col" className="w-[28%] px-2 py-2.5 font-medium sm:px-3">Stage</th>
-                        <th
-                          scope="col"
-                          aria-sort={view.sort.key === "nextStep" ? (view.sort.direction === "asc" ? "ascending" : "descending") : undefined}
-                          className={cn("px-2 py-2.5 font-medium sm:px-3", view.sort.key === "nextStep" && "text-foreground")}
-                        >
-                          <span className="inline-flex items-center gap-1">
-                            Next step
-                            {view.sort.key === "nextStep" &&
-                              (view.sort.direction === "asc" ? <ArrowUp aria-hidden="true" className="size-3" /> : <ArrowDown aria-hidden="true" className="size-3" />)}
-                          </span>
-                        </th>
+                        <th scope="col" className="pr-3 pl-4">Company &amp; role</th>
+                        <th scope="col" className="w-[162px] pr-3">Stage</th>
+                        {nextStepHeader("w-[192px] pr-4")}
                       </>
                     ) : (
+                      // Widths from the spec: 16px edges, 12px between columns; company and role share what's left
                       <>
-                        <th scope="col" className="w-[30%] px-2 py-2.5 font-medium sm:px-3 md:w-[22%]">Company</th>
-                        <th scope="col" className="w-[36%] px-2 py-2.5 font-medium sm:px-3 md:w-[25%]">Role</th>
-                        <th scope="col" className="hidden w-[12%] px-2 py-2.5 font-medium sm:px-3 xl:table-cell">Applied</th>
-                        <th scope="col" className="w-[24%] px-2 py-2.5 font-medium sm:px-3 md:w-[15%]">Stage</th>
-                        <th scope="col" className="hidden px-2 py-2.5 font-medium sm:px-3 md:table-cell">Next step</th>
-                        <th scope="col" className="hidden w-[12%] px-2 py-2.5 font-medium sm:px-3 lg:table-cell">Last activity</th>
-                        <th scope="col" className="w-[104px] py-2.5 pr-3"><span className="sr-only">Actions</span></th>
+                        <th scope="col" className="pr-3">Company</th>
+                        <th scope="col" className="pr-3">Role</th>
+                        <th scope="col" className="hidden w-[116px] pr-3 xl:table-cell">Applied</th>
+                        <th scope="col" className="w-[162px] pr-3">Stage</th>
+                        {nextStepHeader("hidden w-[188px] pr-3 md:table-cell")}
+                        <th scope="col" className="hidden w-[100px] pr-3 lg:table-cell">Last activity</th>
+                        <th scope="col" className="w-[100px] pr-4"><span className="sr-only">Actions</span></th>
                       </>
                     )}
                   </tr>
@@ -579,13 +586,14 @@ export function ApplicationsTable() {
                     const postingUrl = safeExternalUrl(application.sourceUrl)
                     const href = `/applications/${encodeURIComponent(application.id)}`
 
+                    // Two single lines, like the spec: the step, then when it's due (never wraps)
                     const nextStepCell = nextStep ? (
                       <>
-                        <p title={nextStep.text} className="truncate text-[13px] text-foreground">{nextStep.text}</p>
+                        <p title={nextStep.text} className="truncate text-[13px] leading-[19px] text-foreground">{nextStep.text}</p>
                         {nextStep.dueLabel && (
                           <p
                             className={cn(
-                              "mt-0.5 truncate text-xs",
+                              "mt-0.5 truncate text-xs leading-[17px]",
                               nextStep.isOverdue ? "font-medium text-destructive" : nextStep.dueLabel === "Due today" || nextStep.dueLabel === "Due tomorrow" ? "text-warning" : "text-muted-foreground",
                             )}
                           >
@@ -594,12 +602,12 @@ export function ApplicationsTable() {
                         )}
                       </>
                     ) : (
-                      <div className="flex flex-col items-start">
-                        <span className="text-xs text-muted-foreground">No next step</span>
+                      <div className="flex flex-col items-start whitespace-nowrap">
+                        <span className="text-[13px] leading-[19px] text-muted-foreground">No next step</span>
                         <button
                           type="button"
                           onClick={() => openPreview(application.id, { focusStep: true })}
-                          className="mt-0.5 inline-flex items-center gap-0.5 rounded-sm text-xs font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                          className="mt-0.5 inline-flex items-center gap-0.5 rounded-sm text-xs leading-[17px] font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                         >
                           <Plus aria-hidden="true" className="size-3" />
                           Add a step
@@ -620,7 +628,7 @@ export function ApplicationsTable() {
                           openPreview(application.id)
                         }}
                         className={cn(
-                          "group/row scroll-mt-12 scroll-mb-24 cursor-pointer transition-colors",
+                          "group/row h-[60px] scroll-mt-12 scroll-mb-24 cursor-pointer transition-colors [&>td]:py-1.5 [&>td]:align-middle",
                           previewing
                             ? "bg-primary/[0.06] shadow-[inset_3px_0_0_var(--primary)]"
                             : checked
@@ -630,7 +638,7 @@ export function ApplicationsTable() {
                         )}
                       >
                         {!compact && (
-                        <td className="py-3 pl-3 align-middle sm:pl-4">
+                        <td className="pr-3 pl-4">
                           <Checkbox
                             aria-label={`Select ${application.role} at ${company}`}
                             checked={checked}
@@ -646,14 +654,14 @@ export function ApplicationsTable() {
                         </td>
                         )}
 
-                        <td className={cn("overflow-hidden py-3", compact ? "pr-2 pl-4" : "px-2 sm:px-3")}>
+                        <td className={cn("overflow-hidden pr-3", compact && "pl-4")}>
                           <button
                             type="button"
                             onClick={() => openPreview(application.id)}
                             aria-label={`Preview ${application.role} at ${company}`}
                             className="flex w-full min-w-0 items-center gap-2.5 rounded-sm text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
                           >
-                            <CompanyAvatar company={application.company} logo={application.logo} initials={application.initials} className="size-8" />
+                            <CompanyAvatar company={application.company} logo={application.logo} initials={application.initials} className="size-7" />
                             <span className="flex min-w-0 flex-col">
                               <span title={application.company} className="truncate text-sm font-medium text-foreground">{company}</span>
                               {compact ? (
@@ -668,7 +676,7 @@ export function ApplicationsTable() {
                         </td>
 
                         {!compact && (
-                          <td className="overflow-hidden px-2 py-3 sm:px-3">
+                          <td className="overflow-hidden pr-3">
                             <Link
                               href={href}
                               aria-label={`Open ${application.role} at ${company}`}
@@ -684,7 +692,7 @@ export function ApplicationsTable() {
                         )}
 
                         {!compact && (
-                          <td className="hidden overflow-hidden px-1 py-3 sm:px-2 xl:table-cell">
+                          <td className="hidden overflow-hidden pr-3 xl:table-cell">
                             <AppliedDatePicker
                               value={application.appliedDate}
                               company={application.company}
@@ -694,42 +702,42 @@ export function ApplicationsTable() {
                           </td>
                         )}
 
-                        <td className="overflow-hidden px-2 py-3 sm:px-3">
+                        <td className="overflow-hidden pr-3">
                           <ApplicationStatusControl application={application} onStatusChange={handleStatusChange} />
                         </td>
 
-                        <td className={cn("overflow-hidden px-2 py-3 sm:px-3", !compact && "hidden md:table-cell")}>{nextStepCell}</td>
+                        <td className={cn("overflow-hidden", compact ? "pr-4" : "hidden pr-3 md:table-cell")}>{nextStepCell}</td>
 
                         {!compact && (
-                          <td className="hidden overflow-hidden px-2 py-3 sm:px-3 lg:table-cell">
+                          <td className="hidden overflow-hidden pr-3 lg:table-cell">
                             {activity ? (
                               <time
                                 dateTime={activity}
                                 title={stale ? `No reply for 3+ weeks · ${formatFullDate(activity)}` : formatFullDate(activity)}
-                                className={cn("flex items-center gap-1 truncate text-xs", stale ? "font-medium text-warning" : "text-muted-foreground")}
+                                className={cn("flex items-center gap-1 truncate text-[13px] whitespace-nowrap", stale ? "font-medium text-warning" : "text-muted-foreground")}
                               >
                                 {stale && <Clock aria-hidden="true" className="size-3.5 shrink-0" />}
                                 {formatDaysAgo(activity)}
                               </time>
                             ) : (
-                              <span className="text-xs text-muted-foreground">—</span>
+                              <span className="text-[13px] text-muted-foreground">—</span>
                             )}
                           </td>
                         )}
 
                         {!compact && (
-                          <td className="py-2 pr-3 text-right">
-                            <div className="flex items-center justify-end gap-0.5 opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100 pointer-coarse:opacity-100">
+                          <td className="pr-4 text-right">
+                            <div className="flex items-center justify-end gap-0.5">
                               <Button
                                 type="button"
                                 size="icon-sm"
                                 variant="ghost"
-                                className="text-muted-foreground"
+                                className={cn(rowHoverOnly, "text-muted-foreground")}
                                 aria-label={`${nextStep ? "Change" : "Add"} next step for ${application.role} at ${company}`}
                                 title={nextStep ? "Change next step" : "Add next step"}
                                 onClick={() => openPreview(application.id, { focusStep: true })}
                               >
-                                <ListPlus aria-hidden="true" />
+                                <Plus aria-hidden="true" />
                               </Button>
                               {postingUrl && (
                                 <a
@@ -738,9 +746,12 @@ export function ApplicationsTable() {
                                   rel="noopener noreferrer"
                                   aria-label={`Open the job posting for ${application.role} at ${company}`}
                                   title="Open posting"
-                                  className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                  className={cn(
+                                    rowHoverOnly,
+                                    "inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                                  )}
                                 >
-                                  <ExternalLink aria-hidden="true" className="size-4" />
+                                  <ArrowUpRight aria-hidden="true" className="size-4" />
                                 </a>
                               )}
                               <DropdownMenu>

@@ -19,6 +19,10 @@ export function AppliedDatePicker({ value, company, role, onChange }: AppliedDat
   const [open, setOpen] = useState(false)
   const selectedDate = value ? parseISO(value) : undefined
   const formattedDate = selectedDate ? format(selectedDate, "MMM d, yyyy") : undefined
+  // "Nov 24" in the table; the year only when it isn't this year
+  const shortDate = selectedDate
+    ? format(selectedDate, selectedDate.getFullYear() === new Date().getFullYear() ? "MMM d" : "MMM d, yyyy")
+    : undefined
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -31,12 +35,12 @@ export function AppliedDatePicker({ value, company, role, onChange }: AppliedDat
             aria-label={formattedDate
               ? `Change applied date for ${role} at ${company}, currently ${formattedDate}`
               : `Set applied date for ${role} at ${company}`}
-            className="h-7 w-full min-w-0 shrink justify-start gap-1.5 overflow-hidden px-1.5 text-xs font-normal"
+            className={`-ml-1.5 h-7 w-[calc(100%+0.375rem)] min-w-0 shrink justify-start gap-1.5 overflow-hidden px-1.5 text-[13px] font-normal ${formattedDate ? "text-foreground" : "text-muted-foreground"}`}
           />
         }
       >
         <CalendarDays data-icon="inline-start" aria-hidden="true" />
-        <span className="truncate">{formattedDate ?? "Set date"}</span>
+        <span className="truncate">{shortDate ?? "Not applied"}</span>
       </PopoverTrigger>
       {open && (
         <PopoverContent align="start" className="w-auto p-0">
