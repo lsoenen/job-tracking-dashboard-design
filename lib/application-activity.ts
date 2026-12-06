@@ -26,11 +26,18 @@ export function getLastActivity(
     if (!current || time > current.time) latest.set(applicationId, { value, time })
   }
 
+  const hasAppliedDate = new Set<string>()
   for (const application of applications) {
     consider(application.id, application.appliedDate)
     consider(application.id, contactActivity.get(application.id))
+    if (application.appliedDate) hasAppliedDate.add(application.id)
   }
-  for (const event of statusEvents) consider(event.applicationId, event.changedAt)
+  for (const event of statusEvents) {
+    // The "added" event is stamped when the row was saved (e.g. an import today), not when anything
+    // happened on the job: the applied date already covers that
+    if (event.fromStatus === null && hasAppliedDate.has(event.applicationId)) continue
+    consider(event.applicationId, event.changedAt)
+  }
 
   return new Map([...latest].map(([id, { value }]) => [id, value]))
 }

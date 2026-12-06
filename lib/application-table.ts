@@ -70,10 +70,19 @@ function toDate(value: string) {
   return value.length === 10 ? parseISO(value) : new Date(value)
 }
 
-/** Awaiting a response, and nothing has happened on it for 3+ weeks */
-export function isGoingStale(application: Application, lastActivity: string | undefined, today = new Date()) {
-  if (application.status !== "Applied" || !lastActivity) return false
-  return differenceInCalendarDays(today, toDate(lastActivity)) >= staleAfterDays
+/** Days since an application was sent, or null without an applied date */
+export function daysWaiting(application: Application, today = new Date()) {
+  return application.appliedDate ? differenceInCalendarDays(today, toDate(application.appliedDate)) : null
+}
+
+/**
+ * Still awaiting a response 3+ weeks after applying. The dashboard's "Review N" and the
+ * table's "No reply in 3+ weeks" filter both use this, so their counts always agree.
+ */
+export function isGoingStale(application: Application, today = new Date()) {
+  if (application.status !== "Applied") return false
+  const days = daysWaiting(application, today)
+  return days !== null && days >= staleAfterDays
 }
 
 /** Applications in a tab, with the filter chips applied (search is separate) */
@@ -89,7 +98,7 @@ export function applyTabAndFilters(
       inTab.includes(application.status) &&
       (filters.stages.length === 0 || filters.stages.includes(application.status)) &&
       (!filters.workplace || context.workplaceOf(application.id) === filters.workplace) &&
-      (!filters.waiting || isGoingStale(application, context.lastActivity.get(application.id))) &&
+      (!filters.waiting || isGoingStale(application)) &&
       (!filters.noNextStep || !getNextStep(application)),
   )
 }

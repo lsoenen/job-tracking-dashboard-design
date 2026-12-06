@@ -14,7 +14,7 @@ import { ApplicationsSheet, type SheetGroup } from "@/components/dashboard/appli
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card"
 import { getNextStep } from "@/lib/application-activity"
-import { staleApplicationsHref } from "@/lib/application-table"
+import { daysWaiting, staleAfterDays, staleApplicationsHref } from "@/lib/application-table"
 import type { Application, ApplicationStatus } from "@/lib/applications"
 import { getApplicationMetrics, interviewRoundLabels, minEligibleForChange, toDate } from "@/lib/dashboard-metrics"
 import { cn } from "@/lib/utils"
@@ -31,11 +31,7 @@ const stages: { id: StageId; label: string; title: string; statuses: Application
   { id: "offer", label: "Offer", title: "Offers", statuses: ["Offer"], dot: "bg-status-offer", text: "text-status-offer-foreground", description: "Offers you’re holding." },
 ]
 
-/** Days since an awaiting application was sent, or null without an applied date */
-const daysWaiting = (application: Application, today: Date) =>
-  application.appliedDate ? differenceInCalendarDays(today, toDate(application.appliedDate)) : null
-
-const staleAfterDays = 21
+// Same rule as the table's "No reply in 3+ weeks" filter (lib/application-table)
 
 const dropAdvice = [
   "Most applications get no reply. Referrals and tailored applications usually hear back more often.",

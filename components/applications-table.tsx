@@ -579,7 +579,7 @@ export function ApplicationsTable() {
                     const isCursor = application.id === cursorId && !previewing
                     const nextStep = getNextStep(application)
                     const activity = lastActivity.get(application.id)
-                    const stale = isGoingStale(application, activity)
+                    const stale = isGoingStale(application)
                     const location = locations.get(application.id)
                     const locationLabel = location ? formatLocation(location) : ""
                     const company = parseCompanyListing(application.company).name || application.company

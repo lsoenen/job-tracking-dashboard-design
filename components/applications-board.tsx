@@ -146,7 +146,7 @@ function BoardCard({
   onDragEnd: () => void
 }) {
   const nextStep = getNextStep(application)
-  const stale = isGoingStale(application, activity)
+  const stale = isGoingStale(application)
   const company = parseCompanyListing(application.company).name || application.company
   const dated = application.appliedDate
     ? `${application.status === "Interested" ? "Saved" : "Applied"} ${format(parseISO(application.appliedDate), "MMM d")}`
