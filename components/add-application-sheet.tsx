@@ -85,18 +85,26 @@ export function AddApplicationSheet({
   const [smartFillError, setSmartFillError] = useState<string | null>(null)
   const [smartFillMessage, setSmartFillMessage] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
+  const [isPasting, setIsPasting] = useState(false)
+  const [pastedText, setPastedText] = useState("")
 
   function updateDraft<Key extends keyof ApplicationDraft>(key: Key, value: ApplicationDraft[Key]) {
     setDraft((current) => ({ ...current, [key]: value }))
   }
 
-  async function fillFromJobLink() {
+  /** Fill the form from the job link, or from pasted posting text when that's open */
+  async function autoFill(from: "link" | "text") {
     const sourceUrl = draft.sourceUrl.trim()
+    const text = pastedText.trim()
     setSmartFillError(null)
     setSmartFillMessage(null)
 
-    if (!sourceUrl) {
+    if (from === "link" && !sourceUrl) {
       setSmartFillError("Paste a job posting link first.")
+      return
+    }
+    if (from === "text" && text.length < 40) {
+      setSmartFillError("Paste the full job posting text first.")
       return
     }
 
@@ -106,7 +114,7 @@ export function AddApplicationSheet({
       const response = await fetch("/api/job-posting/parse", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: sourceUrl }),
+        body: JSON.stringify(from === "link" ? { url: sourceUrl } : { text }),
       })
       const result = (await response.json()) as ParsedJobPosting
 
@@ -121,7 +129,15 @@ export function AddApplicationSheet({
         description: result.description || current.description,
         sourceUrl: result.sourceUrl || current.sourceUrl,
       }))
-      setSmartFillMessage("Details found. Review the fields before saving.")
+      if (from === "text") {
+        setIsPasting(false)
+        setPastedText("")
+      }
+      setSmartFillMessage(
+        result.company && result.role
+          ? "Details found. Review the fields before saving."
+          : "Added what we could. Fill in the rest before saving.",
+      )
     } catch (error) {
       setSmartFillError(error instanceof Error ? error.message : "Could not read this job posting.")
     } finally {
@@ -149,7 +165,7 @@ export function AddApplicationSheet({
           throw new Error("Unsupported link")
         }
       } catch {
-        setFormError("Enter a valid web link or clear the posting URL.")
+        setFormError("Enter a valid web link or clear the job posting link.")
         return
       }
     }
@@ -179,6 +195,8 @@ export function AddApplicationSheet({
     setDraft({ ...emptyDraft, appliedDate: todayIsoDate() })
     setSmartFillError(null)
     setSmartFillMessage(null)
+    setIsPasting(false)
+    setPastedText("")
     setOpen(false)
   }
 
@@ -198,20 +216,16 @@ export function AddApplicationSheet({
         <SheetHeader>
           <SheetTitle>Add an application</SheetTitle>
           <SheetDescription>
-            Add the details manually or prefill them from a public job posting. Review everything before saving.
+            Add the details yourself, or auto-fill them from a job posting link or its text. Review everything before saving.
           </SheetDescription>
         </SheetHeader>
 
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
           <div className="flex-1 overflow-y-auto px-6 py-5">
             <div className="rounded-xl border border-border bg-muted/30 p-4">
-              <div className="flex items-center gap-2 text-sm font-medium">
-                <Sparkles aria-hidden="true" className="size-4 text-muted-foreground" />
-                Fill from a job link
-              </div>
-              <FieldGroup className="mt-3 gap-2">
+              <FieldGroup className="gap-2">
                 <Field>
-                  <FieldLabel htmlFor="posting-url">Posting URL</FieldLabel>
+                  <FieldLabel htmlFor="posting-url">Job posting link</FieldLabel>
                   <div className="flex flex-col gap-2 sm:flex-row">
                     <Input
                       id="posting-url"
@@ -222,22 +236,82 @@ export function AddApplicationSheet({
                         setSmartFillError(null)
                         setSmartFillMessage(null)
                       }}
-                      placeholder="https://www.linkedin.com/jobs/view/..."
+                      placeholder="https://job-boards.greenhouse.io/company/jobs/..."
                       autoComplete="url"
                     />
-                    <Button type="button" variant="outline" onClick={fillFromJobLink} disabled={isFilling}>
-                      {isFilling ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => autoFill("link")}
+                      disabled={isFilling || !draft.sourceUrl.trim()}
+                    >
+                      {isFilling && !isPasting ? (
                         <LoaderCircle data-icon="inline-start" aria-hidden="true" className="animate-spin" />
                       ) : (
                         <Sparkles data-icon="inline-start" aria-hidden="true" />
                       )}
-                      {isFilling ? "Reading" : "Auto-fill"}
+                      {isFilling && !isPasting ? "Reading" : "Auto-fill"}
                     </Button>
                   </div>
                   <FieldDescription>
-                    Public links from major job boards are supported. Pages that require sign-in may not be readable.
+                    Optional. Saved with the application. Auto-fill reads Greenhouse, Lever, Ashby, and LinkedIn job links.
                   </FieldDescription>
                 </Field>
+
+                {isPasting ? (
+                  <Field className="mt-2">
+                    <FieldLabel htmlFor="posting-text">Posting text</FieldLabel>
+                    <Textarea
+                      id="posting-text"
+                      value={pastedText}
+                      onChange={(event) => {
+                        setPastedText(event.target.value)
+                        setSmartFillError(null)
+                      }}
+                      placeholder="Copy the whole job posting from the page and paste it here"
+                      maxLength={20000}
+                      rows={6}
+                      autoFocus
+                    />
+                    <div className="flex gap-2">
+                      <Button type="button" variant="outline" size="sm" onClick={() => autoFill("text")} disabled={isFilling}>
+                        {isFilling ? (
+                          <LoaderCircle data-icon="inline-start" aria-hidden="true" className="animate-spin" />
+                        ) : (
+                          <Sparkles data-icon="inline-start" aria-hidden="true" />
+                        )}
+                        {isFilling ? "Reading" : "Fill from text"}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setIsPasting(false)
+                          setPastedText("")
+                          setSmartFillError(null)
+                        }}
+                        disabled={isFilling}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  </Field>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    className="h-auto w-fit p-0 text-xs"
+                    onClick={() => {
+                      setIsPasting(true)
+                      setSmartFillError(null)
+                      setSmartFillMessage(null)
+                    }}
+                  >
+                    {smartFillError ? "Paste the posting text instead" : "No link? Paste the posting text"}
+                  </Button>
+                )}
               </FieldGroup>
               {smartFillError && <p role="alert" className="mt-3 text-xs text-destructive">{smartFillError}</p>}
               {smartFillMessage && <p role="status" className="mt-3 text-xs text-muted-foreground">{smartFillMessage}</p>}

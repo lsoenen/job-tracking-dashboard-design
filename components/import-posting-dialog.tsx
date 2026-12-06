@@ -41,6 +41,7 @@ const sourceNames: Record<string, string> = {
   greenhouse: "Greenhouse's official feed",
   lever: "Lever's official feed",
   ashby: "Ashby's official feed",
+  linkedin: "LinkedIn's public job view",
   page: "the job page",
   text: "the pasted text",
 }
@@ -192,8 +193,7 @@ export function ImportPostingDialog({
                     autoFocus
                   />
                   <FieldDescription>
-                    Works best with Greenhouse, Lever, and Ashby links (most tech companies). LinkedIn usually blocks reading;
-                    use Paste text for those.
+                    Works best with Greenhouse, Lever, Ashby, and LinkedIn job links. If a page can&apos;t be read, use Paste text.
                   </FieldDescription>
                 </Field>
               ) : (

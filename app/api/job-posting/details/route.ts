@@ -87,7 +87,7 @@ export async function POST(request: NextRequest) {
     } catch (error) {
       console.warn("Posting import failed:", error instanceof Error ? error.message : error)
       return NextResponse.json(
-        { error: "That page didn't share its details publicly (LinkedIn often blocks this). Copy the posting text and use Paste text instead." },
+        { error: "That page didn't share its details publicly. Copy the posting text and use Paste text instead." },
         { status: 422 },
       )
     }

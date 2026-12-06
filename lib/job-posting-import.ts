@@ -6,7 +6,7 @@ import { jobBoards } from "@/lib/jobs/sources"
 
 /** What we could read about a posting, before turning it into JobDetails */
 export type ImportedPosting = {
-  source: "greenhouse" | "lever" | "ashby" | "page" | "text"
+  source: "greenhouse" | "lever" | "ashby" | "linkedin" | "page" | "text"
   url?: string
   company?: string
   title?: string
@@ -169,6 +169,77 @@ async function fromAshby(board: string, id: string, url: string): Promise<Import
 }
 
 // ---------------------------------------------------------------------------
+// LinkedIn: the logged-out "guest" view of one posting. Job pages usually hit a
+// sign-in wall, but this endpoint serves the same posting without one.
+// ---------------------------------------------------------------------------
+
+/** The numeric job id from /jobs/view/<id>, /jobs/view/<slug>-<id>, or ?currentJobId=<id> */
+export function linkedInJobId(url: URL) {
+  const host = url.hostname.toLowerCase()
+  if (host !== "linkedin.com" && !host.endsWith(".linkedin.com")) return null
+  const fromQuery = url.searchParams.get("currentJobId")
+  if (fromQuery && /^\d{5,}$/.test(fromQuery)) return fromQuery
+  const parts = url.pathname.split("/").filter(Boolean)
+  const viewIndex = parts.indexOf("view")
+  if (viewIndex > 0 && parts[viewIndex - 1] === "jobs") {
+    const id = parts[viewIndex + 1]?.match(/(?:^|-)(\d{5,})$/)?.[1]
+    if (id) return id
+  }
+  return null
+}
+
+function firstText(html: string, pattern: RegExp) {
+  const match = html.match(pattern)
+  return match ? htmlToText(match[1]).trim() : ""
+}
+
+async function fromLinkedIn(id: string, url: string): Promise<ImportedPosting> {
+  const response = await fetch(`https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/${id}`, {
+    headers: { Accept: "text/html", "User-Agent": "Mozilla/5.0 (compatible; PursuitJobImport/1.0)" },
+    redirect: "error",
+    signal: AbortSignal.timeout(10000),
+    cache: "no-store",
+  })
+  if (!response.ok) throw new Error(`LinkedIn HTTP ${response.status}`)
+  const html = await readLimited(response)
+
+  const title = firstText(html, /<h2\b[^>]*class="[^"]*top-card-layout__title[^"]*"[^>]*>([\s\S]*?)<\/h2>/i)
+  const company = firstText(html, /<a\b[^>]*class="[^"]*topcard__org-name-link[^"]*"[^>]*>([\s\S]*?)<\/a>/i)
+  const location = firstText(html, /<span\b[^>]*class="topcard__flavor topcard__flavor--bullet"[^>]*>([\s\S]*?)<\/span>/i)
+  // The description is plain markup (p, ul, strong); it ends right before the "show more" button
+  const descriptionHtml =
+    html.match(/class="show-more-less-html__markup[^"]*"[^>]*>([\s\S]*?)<\/div>\s*<button/i)?.[1] ??
+    html.match(/class="show-more-less-html__markup[^"]*"[^>]*>([\s\S]*?)<\/div>/i)?.[1] ??
+    ""
+  const text = htmlToText(descriptionHtml).slice(0, MAX_TEXT)
+  if (!title && !company && !text) throw new Error("No job details in LinkedIn's response")
+
+  // "Seniority level", "Employment type", "Industries", ...
+  const criteria: Record<string, string> = {}
+  for (const item of html.matchAll(
+    /description__job-criteria-subheader[^>]*>([\s\S]*?)<\/h3>\s*<span\b[^>]*description__job-criteria-text[^>]*>([\s\S]*?)<\/span>/gi,
+  )) {
+    criteria[htmlToText(item[1]).trim().toLowerCase()] = htmlToText(item[2]).trim()
+  }
+  const salaryText = firstText(html, /<div\b[^>]*class="[^"]*compensation__salary[^"]*"[^>]*>([\s\S]*?)<\/div>/i)
+  const workplace = workplaceFrom(location)
+
+  return {
+    source: "linkedin",
+    url,
+    company: company || undefined,
+    title: title || undefined,
+    text,
+    location: location || undefined,
+    isRemote: workplace === "Remote",
+    workplace,
+    employmentType: employmentTypeFrom(criteria["employment type"]),
+    industry: criteria.industries || undefined,
+    salary: salaryText ? salaryFromText(salaryText) : undefined,
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Any other job page: read its schema.org JobPosting block
 // ---------------------------------------------------------------------------
 function findJobPosting(value: unknown, depth = 0): Record<string, unknown> | null {
@@ -285,7 +356,7 @@ async function fromPage(start: URL): Promise<ImportedPosting> {
   }
 }
 
-/** Read a posting from a link: official feed for Greenhouse/Lever/Ashby, structured data otherwise */
+/** Read a posting from a link: official feed for Greenhouse/Lever/Ashby, LinkedIn's guest view, structured data otherwise */
 export async function importFromUrl(url: URL): Promise<ImportedPosting> {
   const host = url.hostname.toLowerCase()
   const parts = url.pathname.split("/").filter(Boolean)
@@ -298,6 +369,16 @@ export async function importFromUrl(url: URL): Promise<ImportedPosting> {
   }
   if (host === "jobs.lever.co" && parts.length >= 2) return fromLever(parts[0], parts[1], url.toString())
   if (host === "jobs.ashbyhq.com" && parts.length >= 2) return fromAshby(parts[0], parts[1], url.toString())
+
+  const linkedInId = linkedInJobId(url)
+  if (linkedInId) {
+    try {
+      return await fromLinkedIn(linkedInId, `https://www.linkedin.com/jobs/view/${linkedInId}/`)
+    } catch (error) {
+      // Rate-limited or the markup changed: the job page itself sometimes still works
+      console.warn("LinkedIn guest read failed:", error instanceof Error ? error.message : error)
+    }
+  }
 
   return fromPage(url)
 }
